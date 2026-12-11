@@ -124,6 +124,7 @@ export default function JourneyPage() {
     });
   }, [history]);
   const activeDays = lastSevenDays.filter((day) => day.recorded && day.count > 0).length;
+  const trackedDays = lastSevenDays.filter((day) => day.recorded).length;
   const weeklyCompleted = lastSevenDays.reduce((sum, day) => sum + day.count, 0);
   const previousDay = new Date();
   previousDay.setDate(previousDay.getDate() - 1);
@@ -188,7 +189,7 @@ export default function JourneyPage() {
             </div>
           ))}
         </div>
-        <p className="mt-4 text-xs leading-6 text-[#718176]">أنجزت {weeklyCompleted} من {goalItems.length * 7} علامات أهداف خلال الأسبوع. الأيام التي لم تُفتح فيها صفحة رحلتي تظهر كغير مسجّلة، لا كأيام فشل.</p>
+        <p className="mt-4 text-xs leading-6 text-[#718176]">أنجزت {weeklyCompleted} من {trackedDays * goalItems.length} علامات أهداف في الأيام المسجّلة. {trackedDays === 0 ? "ابدأ بتسجيل أهدافك لتظهر بيانات الأسبوع." : "الأيام التي لم تُفتح فيها صفحة رحلتي تظهر كغير مسجّلة، لا كأيام فشل."}</p>
       </section>
 
       <section className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
