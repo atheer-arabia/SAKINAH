@@ -21,6 +21,17 @@ function localDate(date: Date) {
 const DEFAULT_DAILY_TARGET = 5;
 // حدث داخلي يُطلق بعد كل كتابة من هذه الصفحة، لأن حدث "storage" لا يصل للتبويب نفسه.
 const LOCAL_CHANGE_EVENT = "sakina:local-storage-change";
+let clientClock: Date | null = null;
+
+function subscribeToClientClock(onChange: () => void) {
+  if (!clientClock) clientClock = new Date();
+  onChange();
+  return () => {};
+}
+
+function useClientClock() {
+  return useSyncExternalStore(subscribeToClientClock, () => clientClock, () => null);
+}
 
 function subscribeToStorage(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -74,6 +85,7 @@ export default function QuranProgressPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<"all" | "started" | "completed">("all");
+  const now = useClientClock();
 
   // البيانات المحفوظة تُقرأ عبر useSyncExternalStore (لا setState داخل useEffect).
   // نشتق القيم المحللة من النص الخام بـuseMemo، فتبقى المراجع ثابتة ما دام النص لم يتغير.
@@ -114,7 +126,7 @@ export default function QuranProgressPage() {
   const totalMemorized = rows.reduce((sum, row) => sum + row.memorized, 0);
   const totalReview = rows.reduce((sum, row) => sum + row.review, 0);
   const overallPercent = totalAyahs ? Math.round((totalMemorized / totalAyahs) * 100) : 0;
-  const today = localDate(new Date());
+  const today = now ? localDate(now) : "";
   const dueEntries = Object.entries(schedule).filter(([key, item]) =>
     /^\d+:\d+$/.test(key) && item && typeof item.dueDate === "string" && item.dueDate <= today && memorization[key] === "memorized"
   );
@@ -131,7 +143,7 @@ export default function QuranProgressPage() {
   const visibleRows = rows.filter((row) => filter === "all" || (filter === "started" && row.memorized > 0 && row.memorized < row.surah.numberOfAyahs) || (filter === "completed" && row.memorized === row.surah.numberOfAyahs));
 
   // متابعة المراجعة: كل رقم مشتق من سجل مخزّن فعلياً، عبر مكتبة progress-stats.
-  const followUp = computeFollowUp({ memorization, schedule, reviewHistory, reviewDetails, history, now: new Date() });
+  const followUp = computeFollowUp({ memorization, schedule, reviewHistory, reviewDetails, history, now: now ?? new Date(0) });
   const { scheduledKeys, reviewedAyahCount, fixationKeys, active7, active30, adherence7, adherence30, timeline, timelineMax } = followUp;
   const surahNames = new Map(surahs.map((surah) => [surah.number, surah.name]));
   const topSurahs = topProgressSurahs(rows, 3);
