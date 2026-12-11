@@ -1,19 +1,110 @@
-import SectionPage from "@/components/section-page";
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+
+type Surah = { number: number; name: string; englishName: string; numberOfAyahs: number; revelationType: string };
+type Ayah = { number: number; numberInSurah: number; text: string; audio?: string };
+type SurahResponse = { data: { ayahs: Ayah[] } };
+
+const API = "https://api.alquran.cloud/v1";
+const BOOKMARK_KEY = "sakina.quran.bookmark.v1";
+const LAST_READ_KEY = "sakina.quran.lastread.v1";
 
 export default function QuranPage() {
+  const [surahs, setSurahs] = useState<Surah[]>([]);
+  const [selected, setSelected] = useState(1);
+  const [ayahs, setAyahs] = useState<Ayah[]>([]);
+  const [loadingSurahs, setLoadingSurahs] = useState(true);
+  const [loadingAyahs, setLoadingAyahs] = useState(false);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [bookmark, setBookmark] = useState<{ surah: number; ayah: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(BOOKMARK_KEY);
+      if (saved) setBookmark(JSON.parse(saved));
+      const last = localStorage.getItem(LAST_READ_KEY);
+      if (last) {
+        const parsed = JSON.parse(last);
+        if (Number.isInteger(parsed.surah) && parsed.surah >= 1 && parsed.surah <= 114) setSelected(parsed.surah);
+      }
+    } catch { /* تجاهل بيانات التخزين غير الصالحة */ }
+
+    fetch(`${API}/surah`)
+      .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((result) => setSurahs(result.data))
+      .catch(() => setError("تعذر الاتصال بمصدر القرآن. تحقق من الإنترنت ثم أعد المحاولة."))
+      .finally(() => setLoadingSurahs(false));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingAyahs(true);
+    setError("");
+    fetch(`${API}/surah/${selected}/ar.alafasy`)
+      .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((result: SurahResponse) => {
+        if (active) {
+          setAyahs(result.data.ayahs);
+          localStorage.setItem(LAST_READ_KEY, JSON.stringify({ surah: selected, ayah: 1 }));
+        }
+      })
+      .catch(() => { if (active) setError("لم نتمكن من تحميل آيات السورة. تحقق من اتصال الإنترنت."); })
+      .finally(() => { if (active) setLoadingAyahs(false); });
+    return () => { active = false; };
+  }, [selected]);
+
+  const currentSurah = surahs.find((surah) => surah.number === selected);
+  const filteredSurahs = useMemo(() => {
+    const value = search.trim().toLowerCase();
+    if (!value) return surahs;
+    return surahs.filter((surah) => surah.name.includes(value) || surah.englishName.toLowerCase().includes(value) || String(surah.number) === value);
+  }, [search, surahs]);
+
+  function saveBookmark(ayah: number) {
+    const value = { surah: selected, ayah };
+    setBookmark(value);
+    localStorage.setItem(BOOKMARK_KEY, JSON.stringify(value));
+    localStorage.setItem(LAST_READ_KEY, JSON.stringify(value));
+  }
+
   return (
-    <SectionPage
-      title="القرآن الكريم"
-      subtitle="اقرأ، تدبّر، واحفظ"
-      description="مساحة القرآن في سكينة: المصحف، التفسير، التلاوات، وخطة الحفظ والمراجعة."
-      features={[
-        "المصحف الشريف — قيد التجهيز",
-        "التفسير — قيد التجهيز",
-        "التلاوات الصوتية — قيد التجهيز",
-        "الحفظ والمراجعة — قيد التجهيز",
-        "العلامات المرجعية — قيد التجهيز",
-        "خطة ختم القرآن — قيد التجهيز",
-      ]}
-    />
+    <main dir="rtl" className="min-h-screen bg-[#f7f8f3] px-4 py-6 text-[#20392d]">
+      <div className="mx-auto max-w-3xl">
+        <Link href="/" className="text-sm text-[#688271]">← العودة إلى الرئيسية</Link>
+        <header className="mb-6 mt-7 rounded-[28px] bg-[#175c40] p-6 text-white shadow-sm">
+          <p className="text-sm text-[#e8d7a8]">سَكِينَة · القرآن الكريم</p>
+          <h1 className="mt-3 text-3xl font-bold">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</h1>
+          <p className="mt-3 text-sm leading-7 text-[#e1eee5]">المصحف الشريف مع التلاوة، وحفظ موضع القراءة والعلامة المرجعية على جهازك.</p>
+          {bookmark && <button onClick={() => setSelected(bookmark.surah)} className="mt-5 rounded-full bg-[#e8d49b] px-4 py-2 text-sm font-bold text-[#234b37]">متابعة من {surahs.find((s) => s.number === bookmark.surah)?.name ?? `السورة ${bookmark.surah}`} · الآية {bookmark.ayah}</button>}
+        </header>
+
+        <section className="mb-5 rounded-2xl border border-[#e5e9df] bg-white p-4">
+          <label htmlFor="surah-search" className="mb-2 block text-sm font-semibold">ابحث عن سورة</label>
+          <input id="surah-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اسم السورة أو رقمها..." className="w-full rounded-xl border border-[#dfe6dc] bg-[#fbfcf9] px-4 py-3 outline-none focus:border-[#8eaa91]" />
+          <label htmlFor="surah-select" className="mb-2 mt-4 block text-sm font-semibold">اختر السورة</label>
+          <select id="surah-select" value={selected} onChange={(event) => setSelected(Number(event.target.value))} className="w-full rounded-xl border border-[#dfe6dc] bg-white px-4 py-3">
+            {filteredSurahs.map((surah) => <option key={surah.number} value={surah.number}>{surah.number}. {surah.name} — {surah.numberOfAyahs} آية</option>)}
+          </select>
+          {loadingSurahs && <p className="mt-2 text-xs text-[#829187]">جارٍ تحميل فهرس السور...</p>}
+        </section>
+
+        {currentSurah && <div className="mb-4 flex items-center justify-between rounded-2xl bg-[#eaf0e8] px-4 py-3"><div><h2 className="font-bold">{currentSurah.name}</h2><p className="mt-1 text-xs text-[#718477]">{currentSurah.revelationType === "Meccan" ? "مكية" : "مدنية"} · {currentSurah.numberOfAyahs} آية</p></div><span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#c9d7c8] text-lg text-[#8b7138]">{currentSurah.number}</span></div>}
+        {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+        {loadingAyahs && <div className="rounded-2xl bg-white p-8 text-center text-sm text-[#718477]">جارٍ تحميل الآيات والتلاوة...</div>}
+
+        {!loadingAyahs && ayahs.length > 0 && <section className="rounded-3xl border border-[#e5e9df] bg-white p-4 shadow-sm sm:p-6">
+          {selected !== 1 && selected !== 9 && <div className="mb-5 text-center text-xl leading-loose text-[#9a7a3b]">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>}
+          <div className="space-y-5">{ayahs.map((ayah) => <article key={ayah.number} id={`ayah-${ayah.numberInSurah}`} className="border-b border-[#edf0e9] pb-5 last:border-0">
+            <p className="text-right text-[25px] leading-[2.2] text-[#243d30]" lang="ar">{ayah.text} <span className="mx-1 inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-[#d9c99c] px-2 align-middle text-xs text-[#92763d]">{ayah.numberInSurah}</span></p>
+            <div className="mt-3 flex flex-wrap items-center gap-2"><button onClick={() => saveBookmark(ayah.numberInSurah)} className={`rounded-full px-3 py-2 text-xs ${bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "bg-[#e9dfc2] text-[#715827]" : "bg-[#edf3ed] text-[#416c51]"}`}>{bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "★ محفوظة" : "☆ حفظ علامة"}</button>{ayah.audio && <audio controls preload="none" className="h-9 max-w-full" src={ayah.audio} aria-label={`تلاوة الآية ${ayah.numberInSurah}`} />}</div>
+          </article>)}</div>
+          <div className="mt-6 flex items-center justify-between gap-3"><button disabled={selected <= 1} onClick={() => { setSelected((value) => value - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full border border-[#dfe6dc] px-4 py-2 text-sm disabled:opacity-40">السورة السابقة</button><span className="text-xs text-[#87958a]">{selected} / 114</span><button disabled={selected >= 114} onClick={() => { setSelected((value) => value + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-[#175c40] px-4 py-2 text-sm text-white disabled:opacity-40">السورة التالية</button></div>
+        </section>}
+        <p className="mt-5 text-center text-xs leading-6 text-[#8a968c]">النص القرآني والتلاوة يُحمّلان من خدمة AlQuran Cloud عند توفر الإنترنت. العلامة المرجعية وموضع القراءة يُحفظان محلياً على جهازك.</p>
+      </div>
+    </main>
   );
 }
