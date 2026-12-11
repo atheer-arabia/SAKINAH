@@ -29,6 +29,7 @@ export default function QuranProgressPage() {
   const [surahs, setSurahs] = useState<Surah[]>([]);
   const [memorization, setMemorization] = useState<Record<string, "memorized" | "review">>({});
   const [schedule, setSchedule] = useState<Record<string, ReviewItem>>({});
+  const [history, setHistory] = useState<Array<{ date: string; surah: number; ayah: number; rating: "mastered" | "retry" }>>([]);
   const [dailyTarget, setDailyTarget] = useState(5);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -37,6 +38,11 @@ export default function QuranProgressPage() {
   useEffect(() => {
     setMemorization(readObject<Record<string, "memorized" | "review">>(MEMORIZATION_KEY));
     setSchedule(readObject<Record<string, ReviewItem>>(SCHEDULE_KEY));
+    try {
+      const rawHistory = localStorage.getItem("sakina.quran.self-test-history.v1");
+      const parsedHistory = rawHistory ? JSON.parse(rawHistory) : [];
+      if (Array.isArray(parsedHistory)) setHistory(parsedHistory);
+    } catch { /* تجاهل سجل التسميع التالف */ }
     const savedTarget = Number(localStorage.getItem(DAILY_TARGET_KEY));
     if (Number.isInteger(savedTarget) && savedTarget >= 1 && savedTarget <= 50) setDailyTarget(savedTarget);
     fetch(`${API}/surah`)
@@ -62,10 +68,21 @@ export default function QuranProgressPage() {
   const totalReview = rows.reduce((sum, row) => sum + row.review, 0);
   const overallPercent = totalAyahs ? Math.round((totalMemorized / totalAyahs) * 100) : 0;
   const today = localDate(new Date());
-  const dueEntries = Object.entries(schedule).filter(([key, item]) => {
-    const status = memorization[key];
-    return /^\d+:\d+$/.test(key) && item && typeof item.dueDate === "string" && item.dueDate <= today && status === "memorized";
-  });
+  const latestRating = new Map<string, "mastered" | "retry">();
+  for (const item of history) {
+    const key = `${item.surah}:${item.ayah}`;
+    if (!latestRating.has(key)) latestRating.set(key, item.rating);
+  }
+  const dueEntries = Object.entries(schedule).filter(([key, item]) =>
+    /^\d+:\d+$/.test(key) && item && typeof item.dueDate === "string" && item.dueDate <= today && memorization[key] === "memorized"
+  );
+  const retryKeys = [...latestRating.entries()]
+    .filter(([key, rating]) => rating === "retry" && memorization[key] === "memorized")
+    .map(([key]) => key);
+  const reviewPlanKeys = [...new Set([...dueEntries.map(([key]) => key), ...retryKeys])];
+  const overdueCount = dueEntries.filter(([, item]) => item.dueDate < today).length;
+  const dueTodayCount = dueEntries.filter(([, item]) => item.dueDate === today).length;
+  const newAyahCount = Math.min(dailyTarget, Math.max(0, totalAyahs - totalMemorized));
   const nextUnmemorized = rows.find((row) => row.memorized < row.surah.numberOfAyahs);
   const nextAyah = nextUnmemorized
     ? Array.from({ length: nextUnmemorized.surah.numberOfAyahs }, (_, index) => index + 1)
@@ -102,14 +119,14 @@ export default function QuranProgressPage() {
 
         <section className="mb-5 rounded-2xl border border-[#e5e9df] bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="font-bold text-[#315c43]">خطة اليوم · {today}</p><p className="mt-1 text-xs leading-6 text-[#849187]">ورد حفظ جديد ثابت، مع مراجعة كل الآيات التي حلّ موعدها.</p></div>
+            <div><p className="font-bold text-[#315c43]">خطة اليوم · {today}</p><p className="mt-1 text-xs leading-6 text-[#849187]">ورد حفظ جديد ثابت، مع مراجعة الآيات المستحقة أو التي أظهرت في آخر تسميع أنها تحتاج إلى تثبيت، ثم الانتقال إلى الحفظ الجديد.</p></div>
             <label className="flex items-center gap-2 text-sm"><span className="text-[#718477]">آيات جديدة يومياً</span><input type="number" min="1" max="50" value={dailyTarget} onChange={(event) => changeTarget(Number(event.target.value))} className="w-16 rounded-lg border border-[#dfe6dc] bg-[#fbfcf9] px-2 py-2 text-center font-bold text-[#315c43]" /></label>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl bg-[#f5f7f1] p-4"><p className="text-xs text-[#849187]">الحفظ الجديد المقترح</p><p className="mt-1 text-xl font-bold text-[#315c43]">{Math.min(dailyTarget, Math.max(0, totalAyahs - totalMemorized))} آيات</p><p className="mt-1 text-xs text-[#849187]">{nextUnmemorized ? `ابدأ من ${nextUnmemorized.surah.name} · الآية ${nextAyah ?? "—"}` : "أتممت حفظ جميع الآيات المسجلة."}</p></div>
-            <div className="rounded-xl bg-[#faf6eb] p-4"><p className="text-xs text-[#92763d]">مراجعة الحفظ السابق</p><p className="mt-1 text-xl font-bold text-[#80632d]">{dueEntries.length} آية مستحقة</p><p className="mt-1 text-xs text-[#92763d]">أكمل المراجعات المستحقة قبل زيادة الحفظ الجديد.</p></div>
+            <div className="rounded-xl bg-[#f5f7f1] p-4"><p className="text-xs text-[#849187]">الحفظ الجديد المقترح</p><p className="mt-1 text-xl font-bold text-[#315c43]">{newAyahCount} آيات</p><p className="mt-1 text-xs text-[#849187]">{nextUnmemorized ? `ابدأ من ${nextUnmemorized.surah.name} · الآية ${nextAyah ?? "—"}` : "أتممت حفظ جميع الآيات المسجلة."}</p></div>
+            <div className="rounded-xl bg-[#faf6eb] p-4"><p className="text-xs text-[#92763d]">مراجعة الحفظ السابق</p><p className="mt-1 text-xl font-bold text-[#80632d]">{reviewPlanKeys.length} آية ضمن مراجعة اليوم</p><p className="mt-1 text-xs text-[#92763d]">{dueTodayCount} موعدها اليوم · {overdueCount} متأخرة · {retryKeys.length} تحتاج تثبيتاً حسب آخر تسميع.</p></div>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2"><Link href={nextUnmemorized && nextAyah ? `/quran?surah=${nextUnmemorized.surah.number}#ayah-${nextAyah}` : "/quran"} className="rounded-full bg-[#175c40] px-4 py-2.5 text-sm font-semibold text-white">ابدأ الحفظ من المصحف</Link><Link href="/quran/review" className="rounded-full border border-[#dfe6dc] px-4 py-2.5 text-sm font-semibold text-[#315c43]">افتح مراجعات اليوم</Link><Link href="/quran/test" className="rounded-full border border-[#dfe6dc] px-4 py-2.5 text-sm font-semibold text-[#315c43]">اختبر حفظك</Link></div>
+          <div className="mt-4 flex flex-wrap gap-2"><Link href={nextUnmemorized && nextAyah ? `/quran?surah=${nextUnmemorized.surah.number}#ayah-${nextAyah}` : "/quran"} className="rounded-full bg-[#175c40] px-4 py-2.5 text-sm font-semibold text-white">ابدأ الحفظ من المصحف</Link><Link href="/quran/review" className="rounded-full border border-[#dfe6dc] px-4 py-2.5 text-sm font-semibold text-[#315c43]">ابدأ مراجعة اليوم ({reviewPlanKeys.length})</Link><Link href="/quran/test" className="rounded-full border border-[#dfe6dc] px-4 py-2.5 text-sm font-semibold text-[#315c43]">اختبر حفظك</Link></div>
         </section>
 
         {error && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{error}</div>}
