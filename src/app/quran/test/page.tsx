@@ -33,8 +33,8 @@ function normalizeArabic(value: string) {
     .replace(/[أإآٱ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/[ؤئ]/g, "ء")
-    .replace(/[^\u0621-\u064A\\s]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[^\u0621-\u064A\s]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
