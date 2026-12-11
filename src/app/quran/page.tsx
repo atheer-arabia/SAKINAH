@@ -13,6 +13,26 @@ const BOOKMARK_KEY = "sakina.quran.bookmark.v1";
 const LAST_READ_KEY = "sakina.quran.lastread.v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
 const REVIEW_SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
+
+const JOURNEY_GOALS_KEY = "sakina.journey.goals.v1";
+const JOURNEY_HISTORY_KEY = "sakina.journey.history.v1";
+const emptyJourneyGoals = { quran: false, adhkar: false, prayer: false, learning: false };
+
+function syncJourneyQuranGoal() {
+  const today = toLocalDate(new Date());
+  try {
+    const savedGoals = JSON.parse(localStorage.getItem(JOURNEY_GOALS_KEY) || "null");
+    const goals = { ...emptyJourneyGoals, ...(savedGoals?.date === today ? savedGoals.goals : {}), quran: true };
+    localStorage.setItem(JOURNEY_GOALS_KEY, JSON.stringify({ date: today, goals }));
+    const savedHistory = JSON.parse(localStorage.getItem(JOURNEY_HISTORY_KEY) || "[]");
+    const history = Array.isArray(savedHistory) ? savedHistory.filter((item) => item && item.date !== today) : [];
+    history.push({ date: today, goals });
+    history.sort((a, b) => a.date.localeCompare(b.date));
+    localStorage.setItem(JOURNEY_HISTORY_KEY, JSON.stringify(history.slice(-90)));
+  } catch {
+    // يظل موضع القراءة والعلامة محفوظين حتى إن تعذر تحديث الرحلة.
+  }
+}
 type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null };
 
 function toLocalDate(date: Date) {
@@ -161,6 +181,7 @@ export default function QuranPage() {
     setBookmark(value);
     localStorage.setItem(BOOKMARK_KEY, JSON.stringify(value));
     localStorage.setItem(LAST_READ_KEY, JSON.stringify(value));
+    syncJourneyQuranGoal();
   }
 
   return (
