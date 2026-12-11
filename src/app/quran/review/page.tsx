@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 type Surah = { number: number; name: string; englishName: string };
 type Ayah = { numberInSurah: number; text: string };
-type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null };
+type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null; needsFixation?: boolean; mismatchCount?: number };
 type ReviewEntry = { key: string; surah: number; ayah: number; item: ReviewItem };
 const API = "https://api.alquran.cloud/v1";
 const SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
@@ -54,7 +54,7 @@ export default function QuranReviewPage() {
       return { key, surah: Number(match[1]), ayah: Number(match[2]), item };
     })
     .filter((entry): entry is ReviewEntry => !!entry && entry.surah >= 1 && entry.surah <= 114 && entry.ayah >= 1)
-    .sort((a, b) => a.item.dueDate.localeCompare(b.item.dueDate) || a.surah - b.surah || a.ayah - b.ayah), [schedule]);
+    .sort((a, b) => Number(!!b.item.needsFixation) - Number(!!a.item.needsFixation) || a.item.dueDate.localeCompare(b.item.dueDate) || a.surah - b.surah || a.ayah - b.ayah), [schedule]);
 
   const today = localDate(new Date());
   const dueEntries = useMemo(() => entries.filter((entry) => entry.item.dueDate <= today && memorization[entry.key] === "memorized"), [entries, memorization, today]);
@@ -92,7 +92,7 @@ export default function QuranReviewPage() {
     due.setDate(due.getDate() + nextInterval);
     const next = {
       ...schedule,
-      [entry.key]: { dueDate: localDate(due), interval: nextInterval, reviewedAt: today },
+      [entry.key]: { dueDate: localDate(due), interval: nextInterval, reviewedAt: today, needsFixation: false, mismatchCount: 0 },
     };
     setSchedule(next);
     localStorage.setItem(SCHEDULE_KEY, JSON.stringify(next));
@@ -134,6 +134,7 @@ export default function QuranReviewPage() {
                   <span className="rounded-full bg-[#f5f7f1] px-3 py-1 text-xs text-[#718477]">الآية {entry.ayah}</span>
                   <span className="text-xs text-[#9a7a3b]">موعدها: {entry.item.dueDate}</span>
                 </div>
+                {entry.item.needsFixation && <div className="mt-3 rounded-xl border border-[#ead8b5] bg-[#fbf4e7] px-3 py-2 text-xs leading-6 text-[#80632d]">تحتاج تثبيتاً من آخر تسميع{typeof entry.item.mismatchCount === "number" && entry.item.mismatchCount > 0 ? ` · ${entry.item.mismatchCount} مواضع اختلاف نصي` : ""}. ابدأ بها قبل بقية الآيات.</div>}
                 <p className="mt-4 text-right text-xl leading-[2.1] text-[#243d30]">{ayahTexts[entry.key] ?? "جارٍ تحميل نص الآية..."}</p>
                 <div className="mt-4 flex items-center justify-between gap-3">
                   <span className="text-xs text-[#849187]">الفاصل الحالي: {entry.item.interval} يوم</span>
