@@ -58,10 +58,10 @@ function dateKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function reminderDate(time: string | undefined, offsetMinutes: number) {
+function reminderDate(time: string | undefined, offsetMinutes: number, baseDate: Date | null) {
   const match = time?.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return null;
-  const date = new Date();
+  if (!match || !baseDate) return null;
+  const date = new Date(baseDate);
   date.setHours(Number(match[1]), Number(match[2]), 0, 0);
   date.setMinutes(date.getMinutes() + offsetMinutes);
   return date;
@@ -151,7 +151,12 @@ export default function WorshipPage() {
   const [reminderStatus, setReminderStatus] = useState("");
   const items = period === "morning" ? morning : evening;
   const key = `sakina.adhkar.${period}.v1`;
-  const [today] = useState(localDateKey);
+  const [currentDate, setCurrentDate] = useState<Date | null>(null);
+  const today = currentDate ? localDateKeyFromDate(currentDate) : "";
+
+  useEffect(() => {
+    setCurrentDate(new Date());
+  }, []);
   const dailyKey = `${key}.daily`;
 
   useEffect(() => {
@@ -206,12 +211,12 @@ export default function WorshipPage() {
         {
           id: "morning",
           label: "أذكار الصباح",
-          time: reminderDate(prayerCache.timings?.[reminderSettings.morningAnchor], reminderSettings.morningOffset),
+          time: reminderDate(prayerCache.timings?.[reminderSettings.morningAnchor], reminderSettings.morningOffset, new Date()),
         },
         {
           id: "evening",
           label: "أذكار المساء",
-          time: reminderDate(prayerCache.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset),
+          time: reminderDate(prayerCache.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset, new Date()),
         },
       ];
       for (const plan of plans) {
@@ -328,7 +333,7 @@ export default function WorshipPage() {
             <select id="morning-offset" value={reminderSettings.morningOffset} onChange={(event) => setReminderSettings((current) => ({ ...current, morningOffset: Number(event.target.value) }))} className="mt-1 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
               <option value={0}>مباشرة</option><option value={15}>15 دقيقة</option><option value={20}>20 دقيقة</option><option value={30}>30 دقيقة</option><option value={60}>ساعة</option>
             </select>
-            <p className="mt-2 text-xs text-[#849187]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.morningAnchor], reminderSettings.morningOffset))}</p>
+            <p className="mt-2 text-xs text-[#849187]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.morningAnchor], reminderSettings.morningOffset, currentDate))}</p>
           </div>
 
           <div className="rounded-xl bg-[#f7f9f5] p-3">
@@ -341,7 +346,7 @@ export default function WorshipPage() {
             <select id="evening-offset" value={reminderSettings.eveningOffset} onChange={(event) => setReminderSettings((current) => ({ ...current, eveningOffset: Number(event.target.value) }))} className="mt-1 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
               <option value={0}>مباشرة</option><option value={15}>15 دقيقة</option><option value={20}>20 دقيقة</option><option value={30}>30 دقيقة</option><option value={60}>ساعة</option>
             </select>
-            <p className="mt-2 text-xs text-[#849187]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset))}</p>
+            <p className="mt-2 text-xs text-[#849187]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset, currentDate))}</p>
           </div>
         </div>
 
