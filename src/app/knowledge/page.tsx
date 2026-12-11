@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Entry = {
   id: string;
@@ -13,7 +13,7 @@ type Entry = {
   note?: string;
 };
 
-const categories = ["الكل", "القرآن", "الحديث", "الفقه", "السيرة", "الأخلاق"];
+const categories = ["الكل", "القرآن", "الحديث", "الفقه", "السيرة", "الأخلاق"];\nconst madhahib = ["الشافعي", "الحنفي", "المالكي", "الحنبلي"] as const;\ntype Madhhab = (typeof madhahib)[number];\nconst MADHHAB_KEY = "sakina.preferences.madhhab.v1";
 
 const entries: Entry[] = [
   {
@@ -81,7 +81,7 @@ const entries: Entry[] = [
 export default function KnowledgePage() {
   const [category, setCategory] = useState("الكل");
   const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState<string | null>("intentions");
+  const [expanded, setExpanded] = useState<string | null>("intentions");\n  const [madhhab, setMadhhab] = useState<Madhhab>("الشافعي");\n\n  useEffect(() => {\n    try {\n      const saved = localStorage.getItem(MADHHAB_KEY);\n      if (saved && madhahib.includes(saved as Madhhab)) setMadhhab(saved as Madhhab);\n    } catch { /* تجاهل تعذر قراءة التفضيل */ }\n  }, []);\n\n  function changeMadhhab(value: Madhhab) {\n    setMadhhab(value);\n    try { localStorage.setItem(MADHHAB_KEY, value); } catch { /* يبقى الاختيار لهذه الجلسة */ }\n  }
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("ar");
@@ -100,6 +100,14 @@ export default function KnowledgePage() {
         <h1 className="text-3xl font-bold">العلم الشرعي</h1>
         <p className="mt-2 text-sm leading-7 text-[#718176]">مكتبة تمهيدية تجمع موضوعات من القرآن والحديث والفقه والسيرة والأخلاق، مع إظهار المصدر والتنبيه إلى مواضع الاختلاف.</p>
       </header>
+
+      <section className="mb-4 rounded-2xl border border-[#e1e9df] bg-white p-4 shadow-sm">
+        <label htmlFor="madhhab-select" className="mb-2 block text-sm font-semibold">مذهبك المفضّل</label>
+        <select id="madhhab-select" value={madhhab} onChange={(event) => changeMadhhab(event.target.value as Madhhab)} className="w-full rounded-xl border border-[#dce5d9] bg-white px-4 py-3 text-sm">
+          {madhahib.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <p className="mt-2 text-xs leading-6 text-[#849187]">يُحفظ اختيارك على هذا الجهاز لتسهيل تخصيص المحتوى لاحقاً. لا يعني هذا أن كل مادة معروضة هنا مبنية على مذهبك؛ ستُذكر نسبة الأحكام للمذاهب عند توفر توثيقها.</p>
+      </section>
 
       <section className="rounded-2xl border border-[#e1e9df] bg-white p-4 shadow-sm">
         <label htmlFor="knowledge-search" className="mb-2 block text-sm font-semibold">ابحث في المكتبة</label>
@@ -150,7 +158,7 @@ export default function KnowledgePage() {
       </section>
 
       <section className="mt-7 rounded-2xl border border-[#e4e9df] bg-[#f3f6f0] p-4">
-        <h2 className="font-bold text-[#315c43]">منهج سكينة في نقل العلم</h2>
+        <h2 className="font-bold text-[#315c43]">منهج سكينة في نقل العلم</h2>\n        <p className="mt-2 text-xs text-[#718176]">المذهب المفضّل المحفوظ: {madhhab}. سيُستخدم كتفضيل للعرض، لا كبديل عن توثيق الحكم ومصدره.</p>
         <ul className="mt-2 list-inside list-disc space-y-2 text-xs leading-6 text-[#718176]">
           <li>ذكر المصدر قدر الإمكان، وعدم نسبة حديث أو قول بلا توثيق.</li>
           <li>تمييز المسائل المتفق عليها عن المسائل التي وقع فيها خلاف معتبر.</li>
