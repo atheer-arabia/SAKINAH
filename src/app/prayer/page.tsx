@@ -58,6 +58,65 @@ export default function PrayerPage() {
   const [locationLabel, setLocationLabel] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [notificationEnabled, setNotificationEnabled] = useState(false);
+  const [nextPrayer, setNextPrayer] = useState<{ label: string; time: string; remaining: string } | null>(null);
+
+  useEffect(() => {
+    if (!times) {
+      setNextPrayer(null);
+      return;
+    }
+    let lastNotified = "";
+    const update = () => {
+      const now = new Date();
+      const upcoming = prayerNames
+        .filter((prayer) => prayer.key !== "Sunrise")
+        .map((prayer) => {
+          const match = times[prayer.key].match(/^(\\d{1,2}):(\\d{2})/);
+          if (!match) return null;
+          const date = new Date(now);
+          date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+          if (date.getTime() <= now.getTime()) date.setDate(date.getDate() + 1);
+          return { label: prayer.label, time: times[prayer.key].slice(0, 5), date, key: prayer.key };
+        })
+        .filter((item): item is { label: string; time: string; date: Date; key: keyof PrayerTimes } => item !== null)
+        .sort((a, b) => a.date.getTime() - b.date.getTime())[0];
+      if (!upcoming) return;
+      const secondsLeft = Math.max(0, Math.floor((upcoming.date.getTime() - now.getTime()) / 1000));
+      const hours = Math.floor(secondsLeft / 3600);
+      const minutes = Math.floor((secondsLeft % 3600) / 60);
+      const seconds = secondsLeft % 60;
+      setNextPrayer({
+        label: upcoming.label,
+        time: upcoming.time,
+        remaining: [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":"),
+      });
+      const currentKey = `${now.toDateString()}-${upcoming.key}-${upcoming.date.getTime()}`;
+      if (notificationEnabled && Notification.permission === "granted" &&
+          upcoming.date.getTime() - now.getTime() <= 1000 && upcoming.date.getTime() - now.getTime() > -15000 &&
+          lastNotified !== currentKey) {
+        new Notification(`حان الآن وقت صلاة ${upcoming.label}`, { body: "حافظ على صلاتك، جعلها الله قرة عينك." });
+        lastNotified = currentKey;
+      }
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [times, notificationEnabled]);
+
+  async function enablePrayerNotifications() {
+    if (!("Notification" in window)) {
+      setError("هذا المتصفح لا يدعم إشعارات النظام.");
+      return;
+    }
+    const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    if (permission === "granted") {
+      setNotificationEnabled(true);
+      setError("");
+    } else {
+      setError("لم يُسمح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح.");
+    }
+  }
 
   useEffect(() => {
     if (!compassEnabled) return;
@@ -180,6 +239,24 @@ export default function PrayerPage() {
 
       {times && (
         <>
+          <section className="mt-5 rounded-3xl border border-[#d9e6d6] bg-[#f4f8f1] p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[#718176]">الصلاة القادمة</p>
+                <h2 className="mt-1 text-2xl font-bold text-[#315c43]">{nextPrayer?.label ?? "—"}</h2>
+                <p className="mt-1 text-sm text-[#718176]">موعدها {nextPrayer?.time ?? "—"}</p>
+              </div>
+              <div className="rounded-2xl bg-white px-4 py-3 text-center">
+                <p className="text-xs text-[#849187]">الوقت المتبقي</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-[#315c43]">{nextPrayer?.remaining ?? "--:--:--"}</p>
+              </div>
+            </div>
+            <button type="button" onClick={enablePrayerNotifications} disabled={notificationEnabled} className="mt-4 w-full rounded-xl border border-[#b9cdb7] bg-white px-4 py-3 text-sm font-semibold text-[#315c43] transition hover:bg-[#edf3eb] disabled:opacity-60">
+              {notificationEnabled ? "إشعارات الصلاة مفعّلة أثناء فتح الصفحة" : "تفعيل إشعار وقت الصلاة"}
+            </button>
+            <p className="mt-2 text-xs leading-6 text-[#849187]">الإشعار يعمل ما دامت صفحة سكينة مفتوحة في المتصفح. إغلاق الصفحة أو إيقاف المتصفح يمنع التنبيه؛ هذه ليست منبّهات خلفية مضمونة.</p>
+          </section>
+
           <section className="mt-5 rounded-3xl border border-[#e1e9df] bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
