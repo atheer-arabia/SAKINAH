@@ -38,7 +38,7 @@ function dateKey(date = new Date()) {
 }
 
 function reminderDate(time: string | undefined, offsetMinutes: number) {
-  const match = time?.match(/^(\\d{1,2}):(\\d{2})/);
+  const match = time?.match(/^(\d{1,2}):(\d{2})/);
   if (!match) return null;
   const date = new Date();
   date.setHours(Number(match[1]), Number(match[2]), 0, 0);
@@ -96,7 +96,15 @@ const morning: Dhikr[] = [
   },
 ];
 
-function localDateKey() {\n  const date = new Date();\n  const year = date.getFullYear();\n  const month = String(date.getMonth() + 1).padStart(2, "0");\n  const day = String(date.getDate()).padStart(2, "0");\n  return `${year}-${month}-${day}`;\n}\n\nconst evening: Dhikr[] = morning.map((item) =>
+function localDateKey() {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+const evening: Dhikr[] = morning.map((item) =>
   item.id === "sayyid"
     ? {
         ...item,
@@ -114,7 +122,9 @@ export default function WorshipPage() {
   const [prayerCache, setPrayerCache] = useState<PrayerTimesCache | null>(null);
   const [reminderStatus, setReminderStatus] = useState("");
   const items = period === "morning" ? morning : evening;
-  const key = `sakina.adhkar.${period}.v1`;\n  const [today] = useState(localDateKey);\n  const dailyKey = `${key}.daily`;
+  const key = `sakina.adhkar.${period}.v1`;
+  const [today] = useState(localDateKey);
+  const dailyKey = `${key}.daily`;
 
   useEffect(() => {
     try {
@@ -213,7 +223,8 @@ export default function WorshipPage() {
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(dailyKey, JSON.stringify({ date: today, counts: progress }));\n      localStorage.setItem(key, JSON.stringify(progress));
+      localStorage.setItem(dailyKey, JSON.stringify({ date: today, counts: progress }));
+      localStorage.setItem(key, JSON.stringify(progress));
     } catch {
       // Progress remains available in the current session if storage is unavailable.
     }
@@ -292,7 +303,7 @@ export default function WorshipPage() {
           }
           const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
           if (permission === "granted") {
-            setReminderSettings((current) => ({ ...current, enabled: !current.enabled || true }));
+            setReminderSettings((current) => ({ ...current, enabled: true }));
             setReminderStatus("تم تفعيل التذكير أثناء فتح صفحة الأذكار. احرص على إبقاء الصفحة مفتوحة قرب الموعد.");
           } else {
             setReminderSettings((current) => ({ ...current, enabled: false }));
