@@ -22,6 +22,27 @@ type ReminderSettings = {
 const PRAYER_CACHE_KEY = "sakina.prayer-times.v1";
 const REMINDER_SETTINGS_KEY = "sakina.adhkar.reminder-settings.v1";
 const REMINDER_SENT_KEY = "sakina.adhkar.reminders-sent.v1";
+
+const JOURNEY_GOALS_KEY = "sakina.journey.goals.v1";
+const JOURNEY_HISTORY_KEY = "sakina.journey.history.v1";
+const emptyJourneyGoals = { quran: false, adhkar: false, prayer: false, learning: false };
+
+function syncJourneyAdhkarGoal(completed: boolean) {
+  if (!completed) return;
+  const today = localDateKey();
+  try {
+    const savedGoals = JSON.parse(localStorage.getItem(JOURNEY_GOALS_KEY) || "null");
+    const goals = { ...emptyJourneyGoals, ...(savedGoals?.date === today ? savedGoals.goals : {}), adhkar: true };
+    localStorage.setItem(JOURNEY_GOALS_KEY, JSON.stringify({ date: today, goals }));
+    const savedHistory = JSON.parse(localStorage.getItem(JOURNEY_HISTORY_KEY) || "[]");
+    const history = Array.isArray(savedHistory) ? savedHistory.filter((item) => item && item.date !== today) : [];
+    history.push({ date: today, goals });
+    history.sort((a, b) => a.date.localeCompare(b.date));
+    localStorage.setItem(JOURNEY_HISTORY_KEY, JSON.stringify(history.slice(-90)));
+  } catch {
+    // يظل إنجاز الأذكار محفوظاً في سجل الأذكار حتى إن تعذر تحديث الرحلة.
+  }
+}
 const DEFAULT_REMINDERS: ReminderSettings = {
   enabled: false,
   morningAnchor: "Fajr",
@@ -235,6 +256,11 @@ export default function WorshipPage() {
     [items, progress]
   );
   const total = items.length;
+
+  useEffect(() => {
+    if (!ready || completed !== total) return;
+    syncJourneyAdhkarGoal(true);
+  }, [completed, ready, total]);
 
   function increment(item: Dhikr) {
     setProgress((current) => ({
