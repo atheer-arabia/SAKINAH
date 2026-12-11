@@ -1,12 +1,54 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Surah = { number: number; name: string; numberOfAyahs: number };
 type Ayah = { numberInSurah: number; text: string; audio?: string };
 type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null };
 type TestResult = { date: string; surah: number; ayah: number; rating: "mastered" | "retry" };
+type SpeechAlternativeLike = { transcript: string };
+type SpeechResultLike = { 0: SpeechAlternativeLike; isFinal: boolean };
+type SpeechEventLike = { resultIndex: number; results: ArrayLike<SpeechResultLike> };
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechEventLike) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+};
+
+function normalizeArabic(value: string) {
+  return value
+    .replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g, "")
+    .replace(/ـ/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/[ؤئ]/g, "ء")
+    .replace(/[^\\u0621-\\u064A\\s]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+}
+
+function compareRecitation(expected: string, spoken: string) {
+  const target = normalizeArabic(expected).split(" ").filter(Boolean);
+  const heard = normalizeArabic(spoken).split(" ").filter(Boolean);
+  const rows = target.map((word, index) => ({
+    word,
+    matched: Boolean(heard[index] && heard[index] === word),
+    heard: heard[index] ?? "",
+  }));
+  const matched = rows.filter((row) => row.matched).length;
+  return { rows, matched, total: target.length, extra: Math.max(0, heard.length - target.length) };
+}
 const API = "https://api.alquran.cloud/v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
 const SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
@@ -47,6 +89,11 @@ export default function QuranSelfTestPage() {
   const [error, setError] = useState("");
   const [finished, setFinished] = useState(false);
   const [history, setHistory] = useState<TestResult[]>([]);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [speechStatus, setSpeechStatus] = useState<"idle" | "listening" | "ended" | "error">("idle");
+  const [speechError, setSpeechError] = useState("");
+  const [transcript, setTranscript] = useState("");
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
     setMemorization(readObject<Record<string, string>>(MEMORIZATION_KEY));
@@ -74,6 +121,59 @@ export default function QuranSelfTestPage() {
   const currentAyah = ayahs.find((ayah) => ayah.numberInSurah === currentAyahNumber);
   const testedCount = answers.length;
   const masteredCount = answers.filter((answer) => answer === "mastered").length;
+
+  function stopListening() {
+    recognitionRef.current?.stop();
+  }
+
+  function startListening() {
+    const speechWindow = window as SpeechWindow;
+    const SpeechRecognitionConstructor = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!SpeechRecognitionConstructor) {
+      setSpeechError("التعرّف الصوتي غير مدعوم في هذا المتصفح. يمكنك متابعة التسميع اليدوي.");
+      setSpeechStatus("error");
+      return;
+    }
+    recognitionRef.current?.abort();
+    setTranscript("");
+    setSpeechError("");
+    setSpeechStatus("listening");
+    try {
+      const recognition = new SpeechRecognitionConstructor();
+      recognition.lang = "ar-SA";
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.onresult = (event) => {
+        let text = "";
+        for (let index = 0; index < event.results.length; index += 1) {
+          text += event.results[index][0].transcript + " ";
+        }
+        setTranscript(text.trim());
+      };
+      recognition.onerror = (event) => {
+        const messages: Record<string, string> = {
+          "not-allowed": "لم يُسمح باستخدام الميكروفون. راجع إذن الميكروفون للمتصفح.",
+          "service-not-allowed": "خدمة التعرّف الصوتي غير متاحة أو غير مسموح بها.",
+          "audio-capture": "لم يتم العثور على ميكروفون صالح.",
+          network: "تعذر الاتصال بخدمة التعرّف الصوتي.",
+          "no-speech": "لم يُلتقط كلام. حاول مجدداً وتحدث بوضوح.",
+          aborted: "تم إيقاف الالتقاط الصوتي.",
+        };
+        setSpeechError(messages[event.error] || `تعذر إكمال التعرّف الصوتي: ${event.error}`);
+        setSpeechStatus("error");
+      };
+      recognition.onend = () => {
+        setSpeechStatus((current) => current === "listening" ? "ended" : current);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setSpeechStatus("error");
+      setSpeechError("تعذر تشغيل الميكروفون. تحقق من إذن المتصفح ثم حاول مجدداً.");
+    }
+  }
 
   async function startTest() {
     setError("");
@@ -182,8 +282,39 @@ export default function QuranSelfTestPage() {
             <p className="mt-3 text-sm leading-7 text-[#718477]">حاول تسميع الآية بصوت مسموع قبل كشف النص، ثم قارن تلاوتك بالنص.</p>
             {revealed ? <p className="mt-6 text-right text-[25px] leading-[2.2] text-[#243d30]">{currentAyah?.text ?? "تعذر العثور على نص الآية."}</p> : <div className="mt-6 text-3xl tracking-[0.4em] text-[#b8c7b8]">•••••</div>}
           </div>
+          <div className="mb-5 rounded-2xl border border-[#e5e9df] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-[#315c43]">التسميع عبر الميكروفون</p>
+              <span className="text-xs text-[#849187]">{!speechSupported ? "غير مدعوم في هذا المتصفح" : speechStatus === "listening" ? "يستمع الآن..." : speechStatus === "ended" ? "انتهى الالتقاط" : speechStatus === "error" ? "تعذر الالتقاط" : "جاهز"}</span>
+            </div>
+            <p className="mt-2 text-xs leading-6 text-[#849187]">اضغط للبدء وتحدث بالآية. قد يعتمد التعرف على خدمة المتصفح أو النظام وقد يحتاج إلى الإنترنت؛ لا يرسل التطبيق تسجيلاً صوتياً إلى خادمه، لكن لا يمكن ضمان أن المعالجة الصوتية محلية.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {speechStatus === "listening" ? <button type="button" onClick={stopListening} className="rounded-full bg-[#80632d] px-4 py-2.5 text-sm font-semibold text-white">إيقاف الاستماع</button> : <button type="button" disabled={!speechSupported} onClick={startListening} className="rounded-full bg-[#175c40] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">ابدأ التسميع الصوتي</button>}
+              {transcript && <button type="button" onClick={() => { setTranscript(""); setSpeechError(""); setSpeechStatus("idle"); }} className="rounded-full border border-[#dfe6dc] px-4 py-2.5 text-sm text-[#718477]">مسح النص</button>}
+            </div>
+            {speechError && <p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-6 text-amber-800">{speechError}</p>}
+            {transcript && <div className="mt-3 rounded-xl bg-[#f5f7f1] p-3">
+              <p className="text-xs font-semibold text-[#688271]">النص الذي تعرّف عليه المتصفح</p>
+              <p className="mt-2 text-base leading-8 text-[#243d30]">{transcript}</p>
+            </div>}
+            {!speechSupported && <p className="mt-2 text-xs text-[#849187]">طريقة التسميع اليدوي تبقى متاحة أدناه.</p>}
+          </div>
           {!revealed ? <button type="button" onClick={() => setRevealed(true)} className="w-full rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white">اكشف نص الآية وقارن</button> : <div>
             {currentAyah?.audio && <audio controls preload="none" src={currentAyah.audio} className="mb-4 w-full" aria-label="استمع إلى تلاوة الآية للمقارنة" />}
+            {transcript && currentAyah?.text && <div className="mb-5 rounded-xl border border-[#e5e9df] p-4">
+              <p className="text-sm font-bold text-[#315c43]">مقارنة تقريبية للكلمات</p>
+              <p className="mt-1 text-xs leading-6 text-[#849187]">هذه مقارنة نصية آلية غير دقيقة بالضرورة؛ قد يخطئ التعرف الصوتي، ولا تقيس التجويد أو صحة التلاوة شرعياً.</p>
+              {(() => {
+                const comparison = compareRecitation(currentAyah.text, transcript);
+                return <>
+                  <p className="mt-3 text-xs font-semibold text-[#688271]">تطابق {comparison.matched} من {comparison.total} كلمة بحسب ترتيب الكلمات</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {comparison.rows.map((row, index) => <span key={index} className={`rounded-lg px-2 py-1 text-sm ${row.matched ? "bg-[#e5efe4] text-[#315c43]" : "bg-[#faf0df] text-[#80632d]"}`}>{row.word}</span>)}
+                  </div>
+                  {comparison.extra > 0 && <p className="mt-2 text-xs text-[#849187]">كلمات إضافية في النص المسموع: {comparison.extra}</p>}
+                </>;
+              })()}
+            </div>}
             <p className="mb-3 text-center text-sm font-semibold text-[#315c43]">كيف كان تسميعك؟</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <button type="button" onClick={() => recordAnswer("mastered")} className="rounded-xl bg-[#e5efe4] px-4 py-3 text-sm font-bold text-[#315c43]">متقن · أديتها بشكل صحيح</button>
