@@ -12,6 +12,15 @@ const API = "https://api.alquran.cloud/v1";
 const BOOKMARK_KEY = "sakina.quran.bookmark.v1";
 const LAST_READ_KEY = "sakina.quran.lastread.v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
+const REVIEW_SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
+type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null };
+
+function toLocalDate(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 export default function QuranPage() {
   const [surahs, setSurahs] = useState<Surah[]>([]);
@@ -27,9 +36,12 @@ export default function QuranPage() {
   const [loadingTafsir, setLoadingTafsir] = useState(false);
   const [tafsirError, setTafsirError] = useState("");
   const [memorized, setMemorized] = useState<Record<string, "memorized" | "review">>({});
+  const [reviewSchedule, setReviewSchedule] = useState<Record<string, ReviewItem>>({});
 
   useEffect(() => {
     try {
+      const savedSchedule = localStorage.getItem(REVIEW_SCHEDULE_KEY);
+      if (savedSchedule) setReviewSchedule(JSON.parse(savedSchedule));
       const savedMemorization = localStorage.getItem(MEMORIZATION_KEY);
       if (savedMemorization) setMemorized(JSON.parse(savedMemorization));
       const saved = localStorage.getItem(BOOKMARK_KEY);
@@ -111,6 +123,37 @@ export default function QuranPage() {
     });
   }
 
+  function scheduleAyahReview(ayah: number, status: "memorized" | "review" | null) {
+    const key = `${selected}:${ayah}`;
+    setAyahMemorization(ayah, status);
+    setReviewSchedule((current) => {
+      const next = { ...current };
+      if (status === "memorized") {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        next[key] = { dueDate: toLocalDate(tomorrow), interval: 1, reviewedAt: null };
+      } else if (!status) {
+        delete next[key];
+      }
+      localStorage.setItem(REVIEW_SCHEDULE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function completeAyahReview(ayah: number) {
+    const key = `${selected}:${ayah}`;
+    setReviewSchedule((current) => {
+      const previous = current[key] ?? { dueDate: toLocalDate(new Date()), interval: 1, reviewedAt: null };
+      const nextInterval = previous.interval === 1 ? 3 : previous.interval === 3 ? 7 : previous.interval === 7 ? 14 : 30;
+      const due = new Date();
+      due.setDate(due.getDate() + nextInterval);
+      const next = { ...current, [key]: { dueDate: toLocalDate(due), interval: nextInterval, reviewedAt: toLocalDate(new Date()) } };
+      localStorage.setItem(REVIEW_SCHEDULE_KEY, JSON.stringify(next));
+      return next;
+    });
+    setAyahMemorization(ayah, "memorized");
+  }
+
   function saveBookmark(ayah: number) {
     const value = { surah: selected, ayah };
     setBookmark(value);
@@ -146,13 +189,17 @@ export default function QuranPage() {
         {!loadingAyahs && ayahs.length > 0 && (() => {
           const done = ayahs.filter((ayah) => memorized[`${selected}:${ayah.numberInSurah}`] === "memorized").length;
           const review = ayahs.filter((ayah) => memorized[`${selected}:${ayah.numberInSurah}`] === "review").length;
+          const due = ayahs.filter((ayah) => {
+            const item = reviewSchedule[`${selected}:${ayah.numberInSurah}`];
+            return item && item.dueDate <= toLocalDate(new Date());
+          }).length;
           return <section className="mb-4 rounded-2xl border border-[#e5e9df] bg-white p-4">
             <div className="flex items-center justify-between gap-2">
               <div><p className="font-bold text-[#315c43]">متابعة الحفظ · {currentSurah?.name}</p><p className="mt-1 text-xs text-[#849187]">سجّل الآيات التي أتممت حفظها أو تحتاج إلى مراجعتها.</p></div>
               <span className="text-sm font-bold tabular-nums text-[#315c43]">{done}/{ayahs.length}</span>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#edf1e9]"><div className="h-full rounded-full bg-[#6c946d] transition-all" style={{ width: `${(done / ayahs.length) * 100}%` }} /></div>
-            <p className="mt-2 text-xs text-[#849187]">محفوظة: {done} · للمراجعة: {review}</p>
+            <p className="mt-2 text-xs text-[#849187]">محفوظة: {done} · معلّمة للمراجعة: {review} · مستحقة اليوم: {due}</p>
           </section>;
         })()}
         {!loadingAyahs && ayahs.length > 0 && <section className="rounded-3xl border border-[#e5e9df] bg-white p-4 shadow-sm sm:p-6">
@@ -163,7 +210,12 @@ export default function QuranPage() {
             <p className="text-right text-[25px] leading-[2.2] text-[#243d30]" lang="ar">{ayah.text} <span className="mx-1 inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-[#d9c99c] px-2 align-middle text-xs text-[#92763d]">{ayah.numberInSurah}</span></p>
             {showTafsir && <div className="mt-3 rounded-xl border-r-2 border-[#c6ad70] bg-[#faf8f1] p-3"><p className="mb-1 text-xs font-bold text-[#8b7138]">التفسير الميسر</p><p className="text-sm leading-7 text-[#58675b]">{tafsir[ayah.numberInSurah] || "لا يتوفر تفسير لهذه الآية في المصدر."}</p></div>}
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setAyahMemorization(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? null : "memorized")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "bg-[#dcebdc] text-[#315c43]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "✓ أتممت الحفظ" : "تحديد كمحفوظة"}</button>
+              <button type="button" onClick={() => scheduleAyahReview(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? null : "memorized")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "bg-[#dcebdc] text-[#315c43]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "✓ أتممت الحفظ" : "تحديد كمحفوظة"}</button>
+              {reviewSchedule[`${selected}:${ayah.numberInSurah}`] && (() => {
+                const item = reviewSchedule[`${selected}:${ayah.numberInSurah}`];
+                const isDue = item.dueDate <= toLocalDate(new Date());
+                return <button type="button" disabled={!isDue} onClick={() => completeAyahReview(ayah.numberInSurah)} className="rounded-full bg-[#f6ebd5] px-3 py-2 text-xs text-[#80632d] disabled:opacity-50">{isDue ? "تمت المراجعة اليوم" : `المراجعة بعد: ${item.dueDate}`}</button>;
+              })()}
               <button type="button" onClick={() => setAyahMemorization(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? null : "review")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "bg-[#f6ebd5] text-[#80632d]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "قيد المراجعة ✓" : "تحتاج مراجعة"}</button>
               <button onClick={() => saveBookmark(ayah.numberInSurah)}  className={`rounded-full px-3 py-2 text-xs ${bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "bg-[#e9dfc2] text-[#715827]" : "bg-[#edf3ed] text-[#416c51]"}`}>{bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "★ محفوظة" : "☆ حفظ علامة"}</button>{ayah.audio && <audio controls preload="none" className="h-9 max-w-full" src={ayah.audio} aria-label={`تلاوة الآية ${ayah.numberInSurah}`} />}</div>
           </article>)}</div>
