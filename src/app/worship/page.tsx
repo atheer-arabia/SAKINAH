@@ -138,6 +138,7 @@ export default function WorshipPage() {
   const [period, setPeriod] = useState<"morning" | "evening">("morning");
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [ready, setReady] = useState(false);
+  const [loadedDailyKey, setLoadedDailyKey] = useState("");
   const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(DEFAULT_REMINDERS);
   const [remindersReady, setRemindersReady] = useState(false);
   const [prayerCache, setPrayerCache] = useState<PrayerTimesCache | null>(null);
@@ -232,12 +233,15 @@ export default function WorshipPage() {
   }, [prayerCache, reminderSettings, remindersReady]);
 
   useEffect(() => {
+    setReady(false);
     try {
-      const saved = localStorage.getItem(key);
-      setProgress(saved ? JSON.parse(saved) : {});
+      const saved = localStorage.getItem(dailyKey);
+      const parsed = saved ? JSON.parse(saved) : null;
+      setProgress(parsed?.date === today && parsed.counts && typeof parsed.counts === "object" ? parsed.counts : {});
     } catch {
       setProgress({});
     }
+    setLoadedDailyKey(dailyKey);
     setReady(true);
   }, [dailyKey, today]);
 
@@ -258,9 +262,9 @@ export default function WorshipPage() {
   const total = items.length;
 
   useEffect(() => {
-    if (!ready || completed !== total) return;
+    if (!ready || loadedDailyKey !== dailyKey || completed !== total) return;
     syncJourneyAdhkarGoal(true);
-  }, [completed, ready, total]);
+  }, [completed, dailyKey, loadedDailyKey, ready, total]);
 
   function increment(item: Dhikr) {
     setProgress((current) => ({
