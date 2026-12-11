@@ -91,11 +91,13 @@ export default function PrayerPage() {
         time: upcoming.time,
         remaining: [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":"),
       });
-      const currentKey = `${now.toDateString()}-${upcoming.key}-${upcoming.date.getTime()}`;
-      if (notificationEnabled && Notification.permission === "granted" &&
-          upcoming.date.getTime() - now.getTime() <= 1000 && upcoming.date.getTime() - now.getTime() > -15000 &&
-          lastNotified !== currentKey) {
-        new Notification(`حان الآن وقت صلاة ${upcoming.label}`, { body: "حافظ على صلاتك، جعلها الله قرة عينك." });
+      const currentPrayer = prayerNames.find((prayer) =>
+        prayer.key !== "Sunrise" &&
+        times[prayer.key].slice(0, 5) === `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
+      );
+      const currentKey = currentPrayer ? `${now.toDateString()}-${currentPrayer.key}` : "";
+      if (notificationEnabled && currentPrayer && Notification.permission === "granted" && lastNotified !== currentKey) {
+        new Notification(`حان الآن وقت صلاة ${currentPrayer.label}`, { body: "حافظ على صلاتك، جعلها الله قرة عينك." });
         lastNotified = currentKey;
       }
     };
