@@ -58,7 +58,11 @@ export default function QuranReviewPage() {
     .filter((entry): entry is ReviewEntry => !!entry && entry.surah >= 1 && entry.surah <= 114 && entry.ayah >= 1)
     .sort((a, b) => Number(!!b.item.needsFixation) - Number(!!a.item.needsFixation) || a.item.dueDate.localeCompare(b.item.dueDate) || a.surah - b.surah || a.ayah - b.ayah), [schedule]);
 
-  const today = localDate(new Date());
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    setToday(localDate(new Date()));
+  }, []);
   const dueEntries = useMemo(() => entries.filter((entry) => (entry.item.dueDate <= today || entry.item.needsFixation === true) && memorization[entry.key] === "memorized"), [entries, memorization, today]);
   const upcoming = useMemo(() => entries.filter((entry) => entry.item.dueDate > today && entry.item.needsFixation !== true && memorization[entry.key] === "memorized"), [entries, memorization, today]);
   const dueBySurah = useMemo(() => {
