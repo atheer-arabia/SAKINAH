@@ -10,6 +10,7 @@ type ReadingHistory = Record<string, number>;
 type ReadingDetailHistory = Record<string, string[]>;
 type AdhkarHistory = Record<string, { morning?: boolean; evening?: boolean }>;
 type ReviewHistory = Record<string, number>;
+type ReviewDetailHistory = Record<string, string[]>;
 type RecoveryState = Record<string, boolean>;
 
 const LAST_READ_KEY = "sakina.quran.lastread.v1";
@@ -21,6 +22,7 @@ const READING_LOG_KEY = "sakina.quran.reading-log.v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
 const REVIEW_SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
 const ADHKAR_HISTORY_KEY = "sakina.adhkar.completion-history.v1";
+const REVIEW_DETAILS_KEY = "sakina.quran.review-details.v1";
 
 const surahNames = [
   "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس",
@@ -67,6 +69,7 @@ export default function JourneyPage() {
   const [readingDetailHistory, setReadingDetailHistory] = useState<ReadingDetailHistory>({});
   const [adhkarHistory, setAdhkarHistory] = useState<AdhkarHistory>({});
   const [reviewHistory, setReviewHistory] = useState<ReviewHistory>({});
+  const [reviewDetailHistory, setReviewDetailHistory] = useState<ReviewDetailHistory>({});
   const [goals, setGoals] = useState<GoalState>(emptyGoals);
   const [dateLabel, setDateLabel] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -106,6 +109,17 @@ export default function JourneyPage() {
         Object.entries(safeReviewHistory).filter(([date, count]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Number(count))).map(([date, count]) => [date, Number(count)])
       );
       setReviewHistory(reviewCounts);
+      const savedReviewDetails = JSON.parse(localStorage.getItem(REVIEW_DETAILS_KEY) || "{}");
+      const safeReviewDetails = savedReviewDetails && typeof savedReviewDetails === "object" && !Array.isArray(savedReviewDetails) ? savedReviewDetails : {};
+      const reviewDetails: ReviewDetailHistory = Object.fromEntries(
+        Object.entries(safeReviewDetails)
+          .filter(([date, keys]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Array.isArray(keys))
+          .map(([date, keys]) => [
+            date,
+            [...new Set((keys as unknown[]).filter((key): key is string => typeof key === "string" && /^\d{1,3}:\d{1,3}$/.test(key)))],
+          ])
+      );
+      setReviewDetailHistory(reviewDetails);
       const todayReads = Array.isArray(readingLog?.[todayKey]) ? readingLog[todayKey] : [];
       const memorized = Object.values(memorization && typeof memorization === "object" ? memorization : {}).filter((status) => status === "memorized").length;
       const dueReviews = Object.values(reviewSchedule && typeof reviewSchedule === "object" ? reviewSchedule : {}).filter((item: any) => item && typeof item.dueDate === "string" && item.dueDate <= todayKey).length;
@@ -189,14 +203,15 @@ export default function JourneyPage() {
       const adhkarPeriods = Number(adhkarMorning) + Number(adhkarEvening);
       const readKeys = readingDetailHistory[key] || [];
       const reviews = reviewHistory[key] || 0;
+      const reviewKeys = reviewDetailHistory[key] || [];
       const recorded = Boolean(record) || readCount > 0 || adhkar || reviews > 0;
       return {
         key, day: day.getDate(), month: day.getMonth(), readCount, readKeys,
         goalCount, goalTitles: completedGoalItems.map((goal) => goal.title),
-        adhkar, adhkarMorning, adhkarEvening, adhkarPeriods, reviews, recorded,
+        adhkar, adhkarMorning, adhkarEvening, adhkarPeriods, reviews, reviewKeys, recorded,
       };
     });
-  }, [history, readingHistory, readingDetailHistory, adhkarHistory, reviewHistory]);
+  }, [history, readingHistory, readingDetailHistory, adhkarHistory, reviewHistory, reviewDetailHistory]);
   const selectedActivity = monthlyActivity.find((day) => day.key === selectedActivityDate) || null;
   const selectedActivityLabel = selectedActivity
     ? new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedActivity.key}T12:00:00`))
@@ -348,7 +363,25 @@ export default function JourneyPage() {
                   </div>
                 )}
                 {selectedActivity.reviews > 0 && (
-                  <p className="mt-4 border-t border-[#e8ede5] pt-3 text-[11px] leading-5 text-[#849187]">سُجّلت {selectedActivity.reviews} مراجعة في هذا اليوم. السجل التاريخي الحالي يحفظ العدد اليومي ولا يحتفظ بتفاصيل الآيات التي روجعت.</p>
+                  <div className="mt-4 border-t border-[#e8ede5] pt-3">
+                    <h4 className="text-xs font-bold text-[#9b75a8]">مراجعات الحفظ المسجلة</h4>
+                    <p className="mt-2 text-xs text-[#718176]">إجمالي المراجعات: {selectedActivity.reviews}</p>
+                    {selectedActivity.reviewKeys.length > 0 ? (
+                      <div className="mt-2 space-y-1">
+                        {Object.entries(selectedActivity.reviewKeys.reduce<Record<number, number[]>>((groups, value) => {
+                          const [surah, ayah] = value.split(":").map(Number);
+                          if (surah >= 1 && surah <= 114 && ayah >= 1 && ayah <= 286) {
+                            groups[surah] = [...(groups[surah] || []), ayah];
+                          }
+                          return groups;
+                        }, {})).sort(([a], [b]) => Number(a) - Number(b)).map(([surah, ayahs]) => (
+                          <p key={surah} className="text-xs text-[#718176]">{surahNames[Number(surah) - 1]}: الآيات {ayahs.sort((a, b) => a - b).join("، ")}</p>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-[11px] leading-5 text-[#849187]">لا تتوفر تفاصيل الآيات للمراجعات القديمة. سيُسجّل التطبيق تفاصيل المراجعات الجديدة من الآن.</p>
+                    )}
+                  </div>
                 )}
               </>
             ) : (
