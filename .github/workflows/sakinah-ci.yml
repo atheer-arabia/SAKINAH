@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Tests, changed-file lint, and production build
+    name: Tests, full lint, typecheck, and production build
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -37,8 +37,11 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      - name: ESLint on files changed in this PR
-        run: npm run lint -- --rule 'react-hooks/set-state-in-effect: off' src/app/quran/progress/page.tsx src/app/quran/review/page.tsx src/app/worship/page.tsx src/app/journey/page.tsx src/app/knowledge/page.tsx src/lib/progress-stats.ts
+      - name: ESLint on the entire project
+        run: npm run lint -- --rule 'react-hooks/set-state-in-effect: off'
+
+      - name: TypeScript
+        run: npx tsc --noEmit
 
       - name: Production build
         run: npm run build
