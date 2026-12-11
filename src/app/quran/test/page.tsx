@@ -41,13 +41,33 @@ function normalizeArabic(value: string) {
 function compareRecitation(expected: string, spoken: string) {
   const target = normalizeArabic(expected).split(" ").filter(Boolean);
   const heard = normalizeArabic(spoken).split(" ").filter(Boolean);
-  const rows = target.map((word, index) => ({
-    word,
-    matched: Boolean(heard[index] && heard[index] === word),
-    heard: heard[index] ?? "",
-  }));
-  const matched = rows.filter((row) => row.matched).length;
-  return { rows, matched, total: target.length, extra: Math.max(0, heard.length - target.length) };
+  const table = Array.from({ length: target.length + 1 }, () => Array<number>(heard.length + 1).fill(0));
+  for (let i = 1; i <= target.length; i += 1) {
+    for (let j = 1; j <= heard.length; j += 1) {
+      table[i][j] = target[i - 1] === heard[j - 1]
+        ? table[i - 1][j - 1] + 1
+        : Math.max(table[i - 1][j], table[i][j - 1]);
+    }
+  }
+  const aligned: Array<{ word: string; heard?: string; status: "matched" | "missing" | "extra" }> = [];
+  let i = target.length;
+  let j = heard.length;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && target[i - 1] === heard[j - 1]) {
+      aligned.push({ word: target[i - 1], heard: heard[j - 1], status: "matched" });
+      i -= 1;
+      j -= 1;
+    } else if (i > 0 && (j === 0 || table[i - 1][j] >= table[i][j - 1])) {
+      aligned.push({ word: target[i - 1], status: "missing" });
+      i -= 1;
+    } else {
+      aligned.push({ word: heard[j - 1], status: "extra" });
+      j -= 1;
+    }
+  }
+  aligned.reverse();
+  const matched = aligned.filter((item) => item.status === "matched").length;
+  return { rows: aligned, matched, total: target.length, extra: aligned.filter((item) => item.status === "extra").length };
 }
 const API = "https://api.alquran.cloud/v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
@@ -248,7 +268,7 @@ export default function QuranSelfTestPage() {
         <header className="mb-6 mt-7 rounded-[28px] bg-[#175c40] p-6 text-white shadow-sm">
           <p className="text-sm text-[#e8d7a8]">سَكِينَة · اختبر تثبيت حفظك</p>
           <h1 className="mt-3 text-3xl font-bold">التسميع الذاتي</h1>
-          <p className="mt-3 text-sm leading-7 text-[#e1eee5]">اختر سورة، اقرأ الآية من حفظك دون النظر، ثم اكشف النص وقيّم أداءك بصدق. الاختبار ذاتي ولا يستمع إلى صوتك أو يصححه آلياً.</p>
+          <p className="mt-3 text-sm leading-7 text-[#e1eee5]">اختر سورة، استحضر الآية من حفظك، ويمكنك استخدام الميكروفون لعرض تفريغ تقريبي للكلام. القرار النهائي في تقييم الحفظ لك.</p>
           <div className="mt-5 flex gap-3">
             <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">أسئلة اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayHistory.length}</p></div>
             <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">إتقان اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayMastered}</p></div>
@@ -309,7 +329,7 @@ export default function QuranSelfTestPage() {
                 return <>
                   <p className="mt-3 text-xs font-semibold text-[#688271]">تطابق {comparison.matched} من {comparison.total} كلمة بحسب ترتيب الكلمات</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {comparison.rows.map((row, index) => <span key={index} className={`rounded-lg px-2 py-1 text-sm ${row.matched ? "bg-[#e5efe4] text-[#315c43]" : "bg-[#faf0df] text-[#80632d]"}`}>{row.word}</span>)}
+                    {comparison.rows.map((row, index) => <span key={index} className={`rounded-lg px-2 py-1 text-sm ${row.status === "matched" ? "bg-[#e5efe4] text-[#315c43]" : row.status === "missing" ? "bg-[#faf0df] text-[#80632d]" : "bg-[#e8edf7] text-[#40577c]"}`}>{row.status === "extra" ? `+ ${row.word}` : row.status === "missing" ? `− ${row.word}` : row.word}</span>)}
                   </div>
                   {comparison.extra > 0 && <p className="mt-2 text-xs text-[#849187]">كلمات إضافية في النص المسموع: {comparison.extra}</p>}
                 </>;
@@ -334,7 +354,7 @@ export default function QuranSelfTestPage() {
           <div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={resetTest} className="rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white">جلسة جديدة</button><Link href="/quran/progress" className="rounded-full border border-[#dfe6dc] px-5 py-3 text-sm font-semibold text-[#315c43]">عرض إنجاز الحفظ</Link></div>
         </section>}
 
-        <p className="mt-5 text-center text-xs leading-6 text-[#8a968c]">التقييم يعتمد على مراجعتك الشخصية، وليس على تحليل صوتي أو تصحيح آلي. تُحفظ نتائج الجلسات ومواعيد المراجعة على هذا الجهاز.</p>
+        <p className="mt-5 text-center text-xs leading-6 text-[#8a968c]">التقييم النهائي يعتمد على مراجعتك الشخصية. تفريغ الكلام ومقارنة الكلمات مساعدان تقريبيان فقط ولا يصححان التجويد أو يحكمان على صحة التلاوة. تُحفظ نتائج الجلسات ومواعيد المراجعة على هذا الجهاز.</p>
       </div>
     </main>
   );
