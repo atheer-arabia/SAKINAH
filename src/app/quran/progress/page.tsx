@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { computeFollowUp, retryKeysFrom, sanitizeTestHistory, topProgressSurahs, type TestResult } from "../../../lib/progress-stats";
 
 type Surah = { number: number; name: string; englishName: string; numberOfAyahs: number; revelationType: string };
 type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null; needsFixation?: boolean; mismatchCount?: number };
@@ -32,7 +33,7 @@ export default function QuranProgressPage() {
   const [surahs, setSurahs] = useState<Surah[]>([]);
   const [memorization, setMemorization] = useState<Record<string, "memorized" | "review">>({});
   const [schedule, setSchedule] = useState<Record<string, ReviewItem>>({});
-  const [history, setHistory] = useState<Array<{ date: string; surah: number; ayah: number; rating: "mastered" | "retry" }>>([]);
+  const [history, setHistory] = useState<TestResult[]>([]);
   const [dailyTarget, setDailyTarget] = useState(5);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -47,8 +48,7 @@ export default function QuranProgressPage() {
     setReviewDetails(readObject<Record<string, string[]>>(REVIEW_DETAILS_KEY));
     try {
       const rawHistory = localStorage.getItem(TEST_HISTORY_KEY);
-      const parsedHistory = rawHistory ? JSON.parse(rawHistory) : [];
-      if (Array.isArray(parsedHistory)) setHistory(parsedHistory);
+      setHistory(sanitizeTestHistory(rawHistory ? JSON.parse(rawHistory) : []));
     } catch { /* تجاهل سجل التسميع التالف */ }
     const savedTarget = Number(localStorage.getItem(DAILY_TARGET_KEY));
     if (Number.isInteger(savedTarget) && savedTarget >= 1 && savedTarget <= 50) setDailyTarget(savedTarget);
@@ -75,17 +75,10 @@ export default function QuranProgressPage() {
   const totalReview = rows.reduce((sum, row) => sum + row.review, 0);
   const overallPercent = totalAyahs ? Math.round((totalMemorized / totalAyahs) * 100) : 0;
   const today = localDate(new Date());
-  const latestRating = new Map<string, "mastered" | "retry">();
-  for (const item of history) {
-    const key = `${item.surah}:${item.ayah}`;
-    if (!latestRating.has(key)) latestRating.set(key, item.rating);
-  }
   const dueEntries = Object.entries(schedule).filter(([key, item]) =>
     /^\d+:\d+$/.test(key) && item && typeof item.dueDate === "string" && item.dueDate <= today && memorization[key] === "memorized"
   );
-  const retryKeys = [...latestRating.entries()]
-    .filter(([key, rating]) => rating === "retry" && memorization[key] === "memorized")
-    .map(([key]) => key);
+  const retryKeys = retryKeysFrom(history, memorization);
   const reviewPlanKeys = [...new Set([...dueEntries.map(([key]) => key), ...retryKeys])];
   const overdueCount = dueEntries.filter(([, item]) => item.dueDate < today).length;
   const dueTodayCount = dueEntries.filter(([, item]) => item.dueDate === today).length;
@@ -97,44 +90,11 @@ export default function QuranProgressPage() {
     : null;
   const visibleRows = rows.filter((row) => filter === "all" || (filter === "started" && row.memorized > 0 && row.memorized < row.surah.numberOfAyahs) || (filter === "completed" && row.memorized === row.surah.numberOfAyahs));
 
-  // متابعة المراجعة: كل رقم مشتق من سجل مخزّن فعلياً، دون بيانات مفترضة.
-  const scheduledKeys = Object.keys(schedule).filter((key) => /^\d+:\d+$/.test(key) && memorization[key] === "memorized");
-  const reviewedKeySet = new Set(Object.values(reviewDetails).flatMap((list) => (Array.isArray(list) ? list : [])));
-  const reviewedAyahCount = [...reviewedKeySet].filter((key) => memorization[key] === "memorized").length;
-  const fixationKeys = [...new Set([...scheduledKeys.filter((key) => schedule[key]?.needsFixation === true), ...retryKeys])];
+  // متابعة المراجعة: كل رقم مشتق من سجل مخزّن فعلياً، عبر مكتبة progress-stats.
+  const followUp = computeFollowUp({ memorization, schedule, reviewHistory, reviewDetails, history, now: new Date() });
+  const { scheduledKeys, reviewedAyahCount, fixationKeys, active7, active30, adherence7, adherence30, timeline, timelineMax } = followUp;
   const surahNames = new Map(surahs.map((surah) => [surah.number, surah.name]));
-  const topSurahs = rows
-    .filter((row) => row.memorized > 0)
-    .sort((a, b) => b.percent - a.percent || b.memorized - a.memorized)
-    .slice(0, 3);
-
-  function daysBack(offset: number) {
-    const date = new Date();
-    date.setDate(date.getDate() - offset);
-    return localDate(date);
-  }
-  // عدد الأيام (بما فيها اليوم) التي سُجّلت فيها مراجعة واحدة على الأقل من صفحة المراجعة.
-  function activeDays(days: number) {
-    let active = 0;
-    for (let offset = 0; offset < days; offset++) {
-      if ((Number(reviewHistory[daysBack(offset)]) || 0) > 0) active++;
-    }
-    return active;
-  }
-  const active7 = activeDays(7);
-  const active30 = activeDays(30);
-  const adherence7 = Math.round((active7 / 7) * 100);
-  const adherence30 = Math.round((active30 / 30) * 100);
-  const timeline = Array.from({ length: 30 }, (_, index) => {
-    const date = daysBack(29 - index);
-    const tests = history.filter((item) => item.date === date);
-    return {
-      date,
-      reviews: Number(reviewHistory[date]) || 0,
-      tests: tests.length,
-    };
-  });
-  const timelineMax = Math.max(1, ...timeline.map((day) => Math.max(day.reviews, day.tests)));
+  const topSurahs = topProgressSurahs(rows, 3);
 
   function ayahLabel(key: string) {
     const [surah, ayah] = key.split(":").map(Number);
