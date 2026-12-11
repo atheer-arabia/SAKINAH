@@ -59,8 +59,8 @@ export default function QuranReviewPage() {
     .sort((a, b) => Number(!!b.item.needsFixation) - Number(!!a.item.needsFixation) || a.item.dueDate.localeCompare(b.item.dueDate) || a.surah - b.surah || a.ayah - b.ayah), [schedule]);
 
   const today = localDate(new Date());
-  const dueEntries = useMemo(() => entries.filter((entry) => entry.item.dueDate <= today && memorization[entry.key] === "memorized"), [entries, memorization, today]);
-  const upcoming = useMemo(() => entries.filter((entry) => entry.item.dueDate > today && memorization[entry.key] === "memorized"), [entries, memorization, today]);
+  const dueEntries = useMemo(() => entries.filter((entry) => (entry.item.dueDate <= today || entry.item.needsFixation === true) && memorization[entry.key] === "memorized"), [entries, memorization, today]);
+  const upcoming = useMemo(() => entries.filter((entry) => entry.item.dueDate > today && entry.item.needsFixation !== true && memorization[entry.key] === "memorized"), [entries, memorization, today]);
   const dueBySurah = useMemo(() => {
     const grouped = new Map<number, ReviewEntry[]>();
     for (const entry of dueEntries) grouped.set(entry.surah, [...(grouped.get(entry.surah) ?? []), entry]);
@@ -129,7 +129,7 @@ export default function QuranReviewPage() {
         <header className="mb-6 mt-7 rounded-[28px] bg-[#175c40] p-6 text-white shadow-sm">
           <p className="text-sm text-[#e8d7a8]">سَكِينَة · تثبيت الحفظ</p>
           <h1 className="mt-3 text-3xl font-bold">مراجعة الحفظ</h1>
-          <p className="mt-3 text-sm leading-7 text-[#e1eee5]">كل الآيات التي حان موعد مراجعتها، مجمّعة هنا من مختلف سور القرآن.</p>
+          <p className="mt-3 text-sm leading-7 text-[#e1eee5]">الآيات المستحقة، إضافةً إلى الآيات التي تحتاج إلى تثبيت من آخر تسميع، مجمّعة هنا من مختلف سور القرآن.</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">مستحقة الآن</p><p className="mt-1 text-2xl font-bold tabular-nums">{dueEntries.length}</p></div>
             <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">مواعيد قادمة</p><p className="mt-1 text-2xl font-bold tabular-nums">{upcoming.length}</p></div>
