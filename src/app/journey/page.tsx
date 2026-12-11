@@ -85,12 +85,11 @@ export default function JourneyPage() {
       const savedAdhkarHistory = JSON.parse(localStorage.getItem(ADHKAR_HISTORY_KEY) || "{}");
       const safeAdhkarHistory = savedAdhkarHistory && typeof savedAdhkarHistory === "object" && !Array.isArray(savedAdhkarHistory) ? savedAdhkarHistory : {};
       setAdhkarHistory(safeAdhkarHistory);
-      const reviewCounts: ReviewHistory = {};
-      for (const item of Object.values(reviewSchedule && typeof reviewSchedule === "object" ? reviewSchedule : {}) as any[]) {
-        if (item && typeof item.reviewedAt === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(item.reviewedAt)) {
-          reviewCounts[item.reviewedAt] = (reviewCounts[item.reviewedAt] || 0) + 1;
-        }
-      }
+      const savedReviewHistory = JSON.parse(localStorage.getItem("sakina.quran.review-history.v1") || "{}");
+      const safeReviewHistory = savedReviewHistory && typeof savedReviewHistory === "object" && !Array.isArray(savedReviewHistory) ? savedReviewHistory : {};
+      const reviewCounts: ReviewHistory = Object.fromEntries(
+        Object.entries(safeReviewHistory).filter(([date, count]) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Number.isFinite(Number(count))).map(([date, count]) => [date, Number(count)])
+      );
       setReviewHistory(reviewCounts);
       const todayReads = Array.isArray(readingLog?.[todayKey]) ? readingLog[todayKey] : [];
       const memorized = Object.values(memorization && typeof memorization === "object" ? memorization : {}).filter((status) => status === "memorized").length;
