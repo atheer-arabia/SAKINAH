@@ -59,6 +59,11 @@ export default function QuranPage() {
   const [memorized, setMemorized] = useState<Record<string, "memorized" | "review">>({});
   const [reviewSchedule, setReviewSchedule] = useState<Record<string, ReviewItem>>({});
   const [readAyahs, setReadAyahs] = useState<Record<string, boolean>>({});
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    setToday(toLocalDate(new Date()));
+  }, []);
 
   useEffect(() => {
     try {
@@ -239,7 +244,7 @@ export default function QuranPage() {
           const review = ayahs.filter((ayah) => memorized[`${selected}:${ayah.numberInSurah}`] === "review").length;
           const due = ayahs.filter((ayah) => {
             const item = reviewSchedule[`${selected}:${ayah.numberInSurah}`];
-            return item && item.dueDate <= toLocalDate(new Date());
+            return item && today !== "" && item.dueDate <= today;
           }).length;
           return <section className="mb-4 rounded-2xl border border-[#e5e9df] bg-white p-4">
             <div className="flex items-center justify-between gap-2">
@@ -262,7 +267,7 @@ export default function QuranPage() {
               <button type="button" onClick={() => scheduleAyahReview(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? null : "memorized")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "bg-[#dcebdc] text-[#315c43]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "✓ أتممت الحفظ" : "تحديد كمحفوظة"}</button>
               {reviewSchedule[`${selected}:${ayah.numberInSurah}`] && (() => {
                 const item = reviewSchedule[`${selected}:${ayah.numberInSurah}`];
-                const isDue = item.dueDate <= toLocalDate(new Date());
+                const isDue = today !== "" && item.dueDate <= today;
                 return <button type="button" disabled={!isDue} onClick={() => completeAyahReview(ayah.numberInSurah)} className="rounded-full bg-[#f6ebd5] px-3 py-2 text-xs text-[#80632d] disabled:opacity-50">{isDue ? "تمت المراجعة اليوم" : `المراجعة بعد: ${item.dueDate}`}</button>;
               })()}
               <button type="button" onClick={() => setAyahMemorization(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? null : "review")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "bg-[#f6ebd5] text-[#80632d]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "قيد المراجعة ✓" : "تحتاج مراجعة"}</button>
