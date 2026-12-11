@@ -5,10 +5,14 @@ import { useEffect, useMemo, useState } from "react";
 
 type ReadingPosition = { surah: number; ayah: number };
 type GoalState = { quran: boolean; adhkar: boolean; learning: boolean; prayer: boolean };
+type DayRecord = { date: string; goals: GoalState };
+type RecoveryState = Record<string, boolean>;
 
 const LAST_READ_KEY = "sakina.quran.lastread.v1";
 const BOOKMARK_KEY = "sakina.quran.bookmark.v1";
 const GOALS_KEY = "sakina.journey.goals.v1";
+const HISTORY_KEY = "sakina.journey.history.v1";
+const RECOVERY_KEY = "sakina.journey.recovery.v1";
 
 const surahNames = [
   "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس",
@@ -53,6 +57,8 @@ export default function JourneyPage() {
   const [goals, setGoals] = useState<GoalState>(emptyGoals);
   const [dateLabel, setDateLabel] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [history, setHistory] = useState<DayRecord[]>([]);
+  const [recovery, setRecovery] = useState<RecoveryState>({});
 
   useEffect(() => {
     setLastRead(readPosition(LAST_READ_KEY));
@@ -73,6 +79,12 @@ export default function JourneyPage() {
       setAdhkarDone(0);
     }
     try {
+      const savedHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      if (Array.isArray(savedHistory)) setHistory(savedHistory.filter((item) => item && typeof item.date === "string" && item.goals));
+      const savedRecovery = JSON.parse(localStorage.getItem(RECOVERY_KEY) || "null");
+      if (savedRecovery && savedRecovery.date === new Date().toLocaleDateString("en-CA") && savedRecovery.items && typeof savedRecovery.items === "object") setRecovery(savedRecovery.items);
+    } catch { /* تجاهل السجل غير الصالح */ }
+    try {
       const saved = JSON.parse(localStorage.getItem(GOALS_KEY) || "null");
       if (saved && saved.date === new Date().toLocaleDateString("en-CA")) {
         setGoals({ ...emptyGoals, ...saved.goals });
@@ -84,10 +96,43 @@ export default function JourneyPage() {
 
   useEffect(() => {
     if (!loaded) return;
+    const todayKey = new Date().toLocaleDateString("en-CA");
     try {
-      localStorage.setItem(GOALS_KEY, JSON.stringify({ date: new Date().toLocaleDateString("en-CA"), goals }));
+      localStorage.setItem(GOALS_KEY, JSON.stringify({ date: todayKey, goals }));
+      const nextHistory = [...history.filter((item) => item.date !== todayKey), { date: todayKey, goals }].sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
+      setHistory(nextHistory);
     } catch { /* تبقى الأهداف في الذاكرة الحالية */ }
   }, [goals, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(RECOVERY_KEY, JSON.stringify({ date: new Date().toLocaleDateString("en-CA"), items: recovery }));
+    } catch { /* تبقى قائمة التعويض في الذاكرة الحالية */ }
+  }, [recovery, loaded]);
+
+  const todayKey = new Date().toLocaleDateString("en-CA");
+  const lastSevenDays = useMemo(() => {
+    const records = new Map(history.map((item) => [item.date, item]));
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = new Date();
+      day.setDate(day.getDate() - (6 - index));
+      const key = day.toLocaleDateString("en-CA");
+      const record = records.get(key);
+      const count = record ? goalItems.filter((goal) => record.goals[goal.key]).length : 0;
+      return { key, label: new Intl.DateTimeFormat("ar", { weekday: "short" }).format(day), count, recorded: Boolean(record) };
+    });
+  }, [history]);
+  const activeDays = lastSevenDays.filter((day) => day.recorded && day.count > 0).length;
+  const weeklyCompleted = lastSevenDays.reduce((sum, day) => sum + day.count, 0);
+  const previousDay = new Date();
+  previousDay.setDate(previousDay.getDate() - 1);
+  const previousKey = previousDay.toLocaleDateString("en-CA");
+  const previousRecord = history.find((item) => item.date === previousKey);
+  const missedYesterday = previousRecord
+    ? goalItems.filter((item) => !previousRecord.goals[item.key])
+    : [];
 
   const completedGoals = useMemo(() => goalItems.filter((item) => goals[item.key]).length, [goals]);
   const percentage = Math.round((completedGoals / goalItems.length) * 100);
@@ -121,6 +166,30 @@ export default function JourneyPage() {
         <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#ffffff30]">
           <div className="h-full rounded-full bg-[#e8d49b] transition-all" style={{ width: `${percentage}%` }} />
         </div>
+      </section>
+
+      <section className="mt-5 rounded-2xl border border-[#e1e9df] bg-white p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-[#315c43]">إيقاع الأسبوع</h2>
+            <p className="mt-1 text-xs text-[#849187]">متابعة مرنة لآخر سبعة أيام، دون اعتبار اليوم غير المسجّل إخفاقاً.</p>
+          </div>
+          <div className="text-left">
+            <p className="text-2xl font-bold tabular-nums text-[#315c43]">{activeDays}/7</p>
+            <p className="text-[11px] text-[#849187]">أيام نشطة</p>
+          </div>
+        </div>
+        <div className="mt-5 grid grid-cols-7 gap-2">
+          {lastSevenDays.map((day) => (
+            <div key={day.key} className="text-center">
+              <div className={`mx-auto flex h-11 w-full items-center justify-center rounded-xl text-xs font-bold tabular-nums ${day.recorded && day.count > 0 ? "bg-[#315c43] text-white" : day.recorded ? "bg-[#f3f5ef] text-[#879487]" : "border border-dashed border-[#dce5d9] text-[#b2bcb1]"}`}>
+                {day.recorded ? day.count : "—"}
+              </div>
+              <p className="mt-2 text-[10px] text-[#849187]">{day.label}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs leading-6 text-[#718176]">أنجزت {weeklyCompleted} من {goalItems.length * 7} علامات أهداف خلال الأسبوع. الأيام التي لم تُفتح فيها صفحة رحلتي تظهر كغير مسجّلة، لا كأيام فشل.</p>
       </section>
 
       <section className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -164,6 +233,26 @@ export default function JourneyPage() {
           ))}
         </div>
       </section>
+
+      {missedYesterday.length > 0 && (
+        <section className="mt-7 rounded-2xl border border-[#e9e2d1] bg-[#fbf8f0] p-5">
+          <h2 className="font-bold text-[#725d32]">تعويض اختياري من الأمس</h2>
+          <p className="mt-1 text-xs leading-6 text-[#8b7b58]">هذه أهداف لم تُعلّم كمكتملة أمس. أضف ما ترغب به إلى قائمة تعويضك اليوم؛ لا تنتقل تلقائياً ولا يوجد عقاب على تركها.</p>
+          <div className="mt-3 space-y-2">
+            {missedYesterday.map((item) => {
+              const key = `${previousKey}:${item.key}`;
+              return (
+                <label key={key} className="flex cursor-pointer items-center gap-3 rounded-xl bg-white/80 p-3 text-sm text-[#5f583f]">
+                  <input type="checkbox" checked={Boolean(recovery[key])} onChange={(event) => setRecovery((current) => ({ ...current, [key]: event.target.checked }))} className="h-4 w-4 accent-[#80632d]" />
+                  <span className="flex-1">{item.title}</span>
+                  <span className="text-[10px] text-[#9b8b65]">{recovery[key] ? "أُضيف للتعويض" : "إضافة"}</span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-[11px] text-[#8b7b58]">هذه قائمة شخصية للتنظيم فقط، ولا تغيّر سجل إنجاز الأمس أو تقييم العبادة.</p>
+        </section>
+      )}
 
       <p className="mt-7 rounded-2xl bg-[#f0f3ec] p-4 text-xs leading-6 text-[#718176]">هذه المتابعة شخصية ومحلية على جهازك. علامات الأهداف اختيارية ولا تعني حكماً على قبول العبادة؛ القبول إلى الله وحده.</p>
     </main>
