@@ -11,6 +11,45 @@ type Dhikr = {
   note?: string;
 };
 
+type PrayerTimesCache = { date?: string; timings?: Record<string, string>; timezone?: string };
+type ReminderSettings = {
+  enabled: boolean;
+  morningAnchor: "Fajr" | "Sunrise";
+  eveningAnchor: "Asr" | "Maghrib";
+  morningOffset: number;
+  eveningOffset: number;
+};
+const PRAYER_CACHE_KEY = "sakina.prayer-times.v1";
+const REMINDER_SETTINGS_KEY = "sakina.adhkar.reminder-settings.v1";
+const REMINDER_SENT_KEY = "sakina.adhkar.reminders-sent.v1";
+const DEFAULT_REMINDERS: ReminderSettings = {
+  enabled: false,
+  morningAnchor: "Fajr",
+  eveningAnchor: "Asr",
+  morningOffset: 20,
+  eveningOffset: 0,
+};
+const prayerLabels: Record<string, string> = {
+  Fajr: "الفجر", Sunrise: "الشروق", Asr: "العصر", Maghrib: "المغرب",
+};
+
+function dateKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function reminderDate(time: string | undefined, offsetMinutes: number) {
+  const match = time?.match(/^(\\d{1,2}):(\\d{2})/);
+  if (!match) return null;
+  const date = new Date();
+  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  date.setMinutes(date.getMinutes() + offsetMinutes);
+  return date;
+}
+
+function formatClock(date: Date | null) {
+  return date ? new Intl.DateTimeFormat("ar", { hour: "2-digit", minute: "2-digit" }).format(date) : "—";
+}
+
 const morning: Dhikr[] = [
   {
     id: "kursi",
@@ -70,8 +109,96 @@ export default function WorshipPage() {
   const [period, setPeriod] = useState<"morning" | "evening">("morning");
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [ready, setReady] = useState(false);
+  const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(DEFAULT_REMINDERS);
+  const [remindersReady, setRemindersReady] = useState(false);
+  const [prayerCache, setPrayerCache] = useState<PrayerTimesCache | null>(null);
+  const [reminderStatus, setReminderStatus] = useState("");
   const items = period === "morning" ? morning : evening;
   const key = `sakina.adhkar.${period}.v1`;\n  const [today] = useState(localDateKey);\n  const dailyKey = `${key}.daily`;
+
+  useEffect(() => {
+    try {
+      const savedSettings = localStorage.getItem(REMINDER_SETTINGS_KEY);
+      if (savedSettings) {
+        const parsed = JSON.parse(savedSettings) as Partial<ReminderSettings>;
+        setReminderSettings({
+          ...DEFAULT_REMINDERS,
+          ...parsed,
+          morningAnchor: parsed.morningAnchor === "Sunrise" ? "Sunrise" : "Fajr",
+          eveningAnchor: parsed.eveningAnchor === "Maghrib" ? "Maghrib" : "Asr",
+          morningOffset: [0, 15, 20, 30, 60].includes(Number(parsed.morningOffset)) ? Number(parsed.morningOffset) : 20,
+          eveningOffset: [0, 15, 20, 30, 60].includes(Number(parsed.eveningOffset)) ? Number(parsed.eveningOffset) : 0,
+        });
+      }
+      const cachedPrayer = localStorage.getItem(PRAYER_CACHE_KEY);
+      if (cachedPrayer) {
+        const parsed = JSON.parse(cachedPrayer) as PrayerTimesCache;
+        if (parsed.date === dateKey() && parsed.timings) setPrayerCache(parsed);
+      }
+    } catch {
+      setReminderStatus("تعذر تحميل إعدادات التذكير المحفوظة.");
+    } finally {
+      setRemindersReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!remindersReady) return;
+    try {
+      localStorage.setItem(REMINDER_SETTINGS_KEY, JSON.stringify(reminderSettings));
+    } catch {
+      setReminderStatus("تعذر حفظ إعدادات التذكير على هذا الجهاز.");
+    }
+  }, [reminderSettings, remindersReady]);
+
+  useEffect(() => {
+    if (!remindersReady || !reminderSettings.enabled || !prayerCache?.timings) return;
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+
+    const checkReminders = () => {
+      const now = new Date();
+      const todayKey = dateKey(now);
+      let sent: Record<string, boolean> = {};
+      try {
+        sent = JSON.parse(localStorage.getItem(REMINDER_SENT_KEY) || "{}");
+      } catch {
+        sent = {};
+      }
+      const plans = [
+        {
+          id: "morning",
+          label: "أذكار الصباح",
+          time: reminderDate(prayerCache.timings?.[reminderSettings.morningAnchor], reminderSettings.morningOffset),
+        },
+        {
+          id: "evening",
+          label: "أذكار المساء",
+          time: reminderDate(prayerCache.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset),
+        },
+      ];
+      for (const plan of plans) {
+        const sentKey = `${todayKey}:${plan.id}`;
+        if (!plan.time || sent[sentKey]) continue;
+        const elapsed = now.getTime() - plan.time.getTime();
+        if (elapsed >= 0 && elapsed <= 20 * 60 * 1000) {
+          try {
+            new Notification(`حان وقت ${plan.label}`, {
+              body: "افتح سكينة لإتمام وردك اليومي.",
+              tag: `sakina-${sentKey}`,
+            });
+            sent[sentKey] = true;
+            localStorage.setItem(REMINDER_SENT_KEY, JSON.stringify(sent));
+          } catch {
+            setReminderStatus("تعذر عرض الإشعار. تحقق من أذونات المتصفح.");
+          }
+        }
+      }
+    };
+
+    checkReminders();
+    const timer = window.setInterval(checkReminders, 30_000);
+    return () => window.clearInterval(timer);
+  }, [prayerCache, reminderSettings, remindersReady]);
 
   useEffect(() => {
     try {
@@ -118,6 +245,67 @@ export default function WorshipPage() {
           أذكار الصباح والمساء مع عدّاد يومي يُعاد تلقائياً مع بداية يوم جديد، ويحفظ تقدمك على هذا الجهاز.
         </p>
       </header>
+
+      <section className="mb-5 rounded-2xl border border-[#dce7d9] bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-[#315c43]">ربط الورد بمواقيت الصلاة</h2>
+            <p className="mt-1 text-xs leading-6 text-[#718176]">حدّد توقيتاً مقترحاً لأذكار الصباح والمساء. تُحسب المواعيد من مواقيت الصلاة المحفوظة على جهازك.</p>
+          </div>
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${prayerCache ? "bg-[#eaf2e8] text-[#315c43]" : "bg-[#f5f0e5] text-[#8a6a31]"}`}>
+            {prayerCache ? "مواقيت اليوم متاحة" : "يلزم تحديث المواقيت"}
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl bg-[#f7f9f5] p-3">
+            <label htmlFor="morning-anchor" className="block text-sm font-semibold text-[#315c43]">أذكار الصباح بعد</label>
+            <select id="morning-anchor" value={reminderSettings.morningAnchor} onChange={(event) => setReminderSettings((current) => ({ ...current, morningAnchor: event.target.value as "Fajr" | "Sunrise" }))} className="mt-2 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
+              <option value="Fajr">الفجر</option>
+              <option value="Sunrise">الشروق</option>
+            </select>
+            <label htmlFor="morning-offset" className="mt-3 block text-xs text-[#718176]">التأخير بعد الموعد</label>
+            <select id="morning-offset" value={reminderSettings.morningOffset} onChange={(event) => setReminderSettings((current) => ({ ...current, morningOffset: Number(event.target.value) }))} className="mt-1 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
+              <option value={0}>مباشرة</option><option value={15}>15 دقيقة</option><option value={20}>20 دقيقة</option><option value={30}>30 دقيقة</option><option value={60}>ساعة</option>
+            </select>
+            <p className="mt-2 text-xs text-[#849187]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.morningAnchor], reminderSettings.morningOffset))}</p>
+          </div>
+
+          <div className="rounded-xl bg-[#f7f9f5] p-3">
+            <label htmlFor="evening-anchor" className="block text-sm font-semibold text-[#315c43]">أذكار المساء بعد</label>
+            <select id="evening-anchor" value={reminderSettings.eveningAnchor} onChange={(event) => setReminderSettings((current) => ({ ...current, eveningAnchor: event.target.value as "Asr" | "Maghrib" }))} className="mt-2 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
+              <option value="Asr">العصر</option>
+              <option value="Maghrib">المغرب</option>
+            </select>
+            <label htmlFor="evening-offset" className="mt-3 block text-xs text-[#718176]">التأخير بعد الموعد</label>
+            <select id="evening-offset" value={reminderSettings.eveningOffset} onChange={(event) => setReminderSettings((current) => ({ ...current, eveningOffset: Number(event.target.value) }))} className="mt-1 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
+              <option value={0}>مباشرة</option><option value={15}>15 دقيقة</option><option value={20}>20 دقيقة</option><option value={30}>30 دقيقة</option><option value={60}>ساعة</option>
+            </select>
+            <p className="mt-2 text-xs text-[#849187]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset))}</p>
+          </div>
+        </div>
+
+        <button type="button" onClick={async () => {
+          if (typeof Notification === "undefined") {
+            setReminderStatus("هذا المتصفح لا يدعم إشعارات النظام.");
+            return;
+          }
+          const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+          if (permission === "granted") {
+            setReminderSettings((current) => ({ ...current, enabled: !current.enabled || true }));
+            setReminderStatus("تم تفعيل التذكير أثناء فتح صفحة الأذكار. احرص على إبقاء الصفحة مفتوحة قرب الموعد.");
+          } else {
+            setReminderSettings((current) => ({ ...current, enabled: false }));
+            setReminderStatus("لم يُمنح إذن الإشعارات. يمكنك تغيير الإذن من إعدادات المتصفح.");
+          }
+        }} className="mt-4 w-full rounded-xl bg-[#315c43] px-4 py-3 text-sm font-semibold text-white">
+          {reminderSettings.enabled ? "إعادة تفعيل إذن التذكير" : "تفعيل تذكيرات الأذكار"}
+        </button>
+        {reminderSettings.enabled && <button type="button" onClick={() => { setReminderSettings((current) => ({ ...current, enabled: false })); setReminderStatus("تم إيقاف تذكيرات الأذكار."); }} className="mt-2 w-full rounded-xl border border-[#dce5d9] px-4 py-2 text-sm font-semibold text-[#617568]">إيقاف التذكيرات</button>}
+        {reminderStatus && <p role="status" className="mt-3 text-xs leading-6 text-[#718176]">{reminderStatus}</p>}
+        <p className="mt-2 text-[11px] leading-5 text-[#9aa59a]">التنبيهات تعمل فقط أثناء بقاء صفحة الأذكار مفتوحة، وقد تتأثر بقيود المتصفح وتوفير الطاقة. لا تعمل كمنبّه خلفي مضمون. لا يُستخدم موقعك هنا؛ تُقرأ المواقيت المخزنة محلياً بعد إعدادها من صفحة الصلاة.</p>
+        {!prayerCache && <Link href="/prayer" className="mt-3 inline-flex text-xs font-bold text-[#9a762f]">إعداد مواقيت الصلاة أولاً ←</Link>}
+      </section>
 
       <Link href="/prayer" className="mb-5 flex items-center justify-between rounded-2xl border border-[#dce7d9] bg-[#eef4eb] p-4 transition hover:bg-[#e5efe2]">
         <div>
