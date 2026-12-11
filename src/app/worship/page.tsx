@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 type Dhikr = {
   id: string;
@@ -117,6 +118,14 @@ export default function WorshipPage() {
           أذكار الصباح والمساء مع عدّاد بسيط يحفظ تقدمك على هذا الجهاز.
         </p>
       </header>
+
+      <Link href="/prayer" className="mb-5 flex items-center justify-between rounded-2xl border border-[#dce7d9] bg-[#eef4eb] p-4 transition hover:bg-[#e5efe2]">
+        <div>
+          <p className="font-bold text-[#315c43]">مواقيت الصلاة واتجاه القبلة</p>
+          <p className="mt-1 text-xs text-[#718176]">حدّد موقعك لعرض المواقيت والاتجاه المحسوب</p>
+        </div>
+        <span className="text-xl text-[#9a762f]">←</span>
+      </Link>
 
       <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl bg-[#edf2e9] p-1">
         <button
