@@ -196,6 +196,11 @@ export default function QuranSelfTestPage() {
   }
 
   async function startTest() {
+    recognitionRef.current?.abort();
+    recognitionRef.current = null;
+    setTranscript("");
+    setSpeechStatus("idle");
+    setSpeechError("");
     setError("");
     setFinished(false);
     setRevealed(false);
@@ -242,6 +247,11 @@ export default function QuranSelfTestPage() {
     localStorage.setItem(SCHEDULE_KEY, JSON.stringify(nextSchedule));
     localStorage.setItem(MEMORIZATION_KEY, JSON.stringify(nextMemorization));
     localStorage.setItem(TEST_HISTORY_KEY, JSON.stringify(nextHistory));
+    recognitionRef.current?.abort();
+    recognitionRef.current = null;
+    setTranscript("");
+    setSpeechStatus("idle");
+    setSpeechError("");
     setAnswers((current) => [...current, rating]);
     setRevealed(false);
     if (position + 1 >= questionKeys.length) setFinished(true);
@@ -249,6 +259,11 @@ export default function QuranSelfTestPage() {
   }
 
   function resetTest() {
+    recognitionRef.current?.abort();
+    recognitionRef.current = null;
+    setTranscript("");
+    setSpeechStatus("idle");
+    setSpeechError("");
     setQuestionKeys([]);
     setAyahs([]);
     setAnswers([]);
