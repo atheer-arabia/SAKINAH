@@ -7,6 +7,8 @@ type ReadingPosition = { surah: number; ayah: number };
 type GoalState = { quran: boolean; adhkar: boolean; learning: boolean; prayer: boolean };
 type DayRecord = { date: string; goals: GoalState };
 type ReadingHistory = Record<string, number>;
+type AdhkarHistory = Record<string, { morning?: boolean; evening?: boolean }>;
+type ReviewHistory = Record<string, number>;
 type RecoveryState = Record<string, boolean>;
 
 const LAST_READ_KEY = "sakina.quran.lastread.v1";
@@ -17,6 +19,7 @@ const RECOVERY_KEY = "sakina.journey.recovery.v1";
 const READING_LOG_KEY = "sakina.quran.reading-log.v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
 const REVIEW_SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
+const ADHKAR_HISTORY_KEY = "sakina.adhkar.completion-history.v1";
 
 const surahNames = [
   "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس",
@@ -60,6 +63,8 @@ export default function JourneyPage() {
   const [adhkarDone, setAdhkarDone] = useState(0);
   const [quranStats, setQuranStats] = useState({ readToday: 0, memorized: 0, dueReviews: 0 });
   const [readingHistory, setReadingHistory] = useState<ReadingHistory>({});
+  const [adhkarHistory, setAdhkarHistory] = useState<AdhkarHistory>({});
+  const [reviewHistory, setReviewHistory] = useState<ReviewHistory>({});
   const [goals, setGoals] = useState<GoalState>(emptyGoals);
   const [dateLabel, setDateLabel] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -77,6 +82,16 @@ export default function JourneyPage() {
       setReadingHistory(readingCounts);
       const memorization = JSON.parse(localStorage.getItem(MEMORIZATION_KEY) || "{}");
       const reviewSchedule = JSON.parse(localStorage.getItem(REVIEW_SCHEDULE_KEY) || "{}");
+      const savedAdhkarHistory = JSON.parse(localStorage.getItem(ADHKAR_HISTORY_KEY) || "{}");
+      const safeAdhkarHistory = savedAdhkarHistory && typeof savedAdhkarHistory === "object" && !Array.isArray(savedAdhkarHistory) ? savedAdhkarHistory : {};
+      setAdhkarHistory(safeAdhkarHistory);
+      const reviewCounts: ReviewHistory = {};
+      for (const item of Object.values(reviewSchedule && typeof reviewSchedule === "object" ? reviewSchedule : {}) as any[]) {
+        if (item && typeof item.reviewedAt === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(item.reviewedAt)) {
+          reviewCounts[item.reviewedAt] = (reviewCounts[item.reviewedAt] || 0) + 1;
+        }
+      }
+      setReviewHistory(reviewCounts);
       const todayReads = Array.isArray(readingLog?.[todayKey]) ? readingLog[todayKey] : [];
       const memorized = Object.values(memorization && typeof memorization === "object" ? memorization : {}).filter((status) => status === "memorized").length;
       const dueReviews = Object.values(reviewSchedule && typeof reviewSchedule === "object" ? reviewSchedule : {}).filter((item: any) => item && typeof item.dueDate === "string" && item.dueDate <= todayKey).length;
@@ -152,11 +167,14 @@ export default function JourneyPage() {
       const key = day.toLocaleDateString("en-CA");
       const record = records.get(key);
       const readCount = readingHistory[key] || 0;
-      const recorded = Boolean(record) || readCount > 0;
       const goalCount = record ? goalItems.filter((goal) => record.goals[goal.key]).length : 0;
-      return { key, day: day.getDate(), month: day.getMonth(), readCount, goalCount, recorded };
+      const adhkar = Boolean(adhkarHistory[key]?.morning || adhkarHistory[key]?.evening);
+      const adhkarPeriods = Number(Boolean(adhkarHistory[key]?.morning)) + Number(Boolean(adhkarHistory[key]?.evening));
+      const reviews = reviewHistory[key] || 0;
+      const recorded = Boolean(record) || readCount > 0 || adhkar || reviews > 0;
+      return { key, day: day.getDate(), month: day.getMonth(), readCount, goalCount, adhkar, adhkarPeriods, reviews, recorded };
     });
-  }, [history, readingHistory]);
+  }, [history, readingHistory, adhkarHistory, reviewHistory]);
   const activeDays = lastSevenDays.filter((day) => day.recorded && day.count > 0).length;
   const trackedDays = lastSevenDays.filter((day) => day.recorded).length;
   const weeklyCompleted = lastSevenDays.reduce((sum, day) => sum + day.count, 0);
@@ -237,15 +255,15 @@ export default function JourneyPage() {
         <div className="mt-5 grid grid-cols-10 gap-x-2 gap-y-3">
           {monthlyActivity.map((day) => (
             <div key={day.key} className="text-center" title={day.key}>
-              <div className={`mx-auto flex aspect-square w-full items-center justify-center rounded-lg text-[10px] font-bold tabular-nums ${!day.recorded ? "border border-dashed border-[#dce5d9] text-[#b2bcb1]" : day.goalCount > 0 || day.readCount > 0 ? "bg-[#315c43] text-white" : "bg-[#f1f4ed] text-[#879487]"}`}>
-                {day.recorded ? day.goalCount + day.readCount : "·"}
+              <div className={`mx-auto flex aspect-square w-full items-center justify-center rounded-lg text-[10px] font-bold tabular-nums ${!day.recorded ? "border border-dashed border-[#dce5d9] text-[#b2bcb1]" : day.adhkar || day.reviews > 0 ? "bg-[#315c43] text-white" : day.goalCount > 0 || day.readCount > 0 ? "bg-[#315c43] text-white" : "bg-[#f1f4ed] text-[#879487]"}`}>
+                {day.recorded ? day.goalCount + day.readCount + day.reviews + day.adhkarPeriods : "·"}
               </div>
               <p className="mt-1 text-[9px] text-[#9aa69b]">{day.day}</p>
             </div>
           ))}
         </div>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[10px] text-[#849187]">
-          <span>الرقم = أهداف مكتملة + آيات مقروءة</span>
+          <span>الرقم = أهداف + آيات + مراجعات + فترات أذكار مكتملة</span>
           <span>· = لا يوجد سجل</span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#edf0e9] pt-4">
@@ -256,6 +274,14 @@ export default function JourneyPage() {
           <div>
             <p className="text-xl font-bold tabular-nums text-[#315c43]">{monthlyActivity.reduce((sum, day) => sum + day.goalCount, 0)}</p>
             <p className="text-[11px] text-[#849187]">أهداف مكتملة في السجل خلال 30 يوماً</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold tabular-nums text-[#315c43]">{monthlyActivity.reduce((sum, day) => sum + day.adhkarPeriods, 0)}</p>
+            <p className="text-[11px] text-[#849187]">فترات أذكار مكتملة (صباح/مساء)</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold tabular-nums text-[#315c43]">{monthlyActivity.reduce((sum, day) => sum + day.reviews, 0)}</p>
+            <p className="text-[11px] text-[#849187]">مراجعات حفظ مسجلة خلال 30 يوماً</p>
           </div>
         </div>
       </section>
