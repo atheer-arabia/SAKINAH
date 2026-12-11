@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type PrayerTimes = {
   Fajr: string;
@@ -11,6 +11,9 @@ type PrayerTimes = {
   Maghrib: string;
   Isha: string;
 };
+
+type CompassEvent = DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number };
+type CompassPermission = { requestPermission?: () => Promise<"granted" | "denied"> };
 
 type PrayerResponse = {
   data?: {
@@ -49,9 +52,55 @@ export default function PrayerPage() {
   const [timezone, setTimezone] = useState("");
   const [methodName, setMethodName] = useState("");
   const [bearing, setBearing] = useState<number | null>(null);
+  const [heading, setHeading] = useState<number | null>(null);
+  const [compassStatus, setCompassStatus] = useState("لم يتم تشغيل البوصلة بعد");
+  const [compassEnabled, setCompassEnabled] = useState(false);
   const [locationLabel, setLocationLabel] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!compassEnabled) return;
+    const handleOrientation = (event: Event) => {
+      const orientation = event as CompassEvent;
+      let value: number | null = null;
+      if (typeof orientation.webkitCompassHeading === "number" && Number.isFinite(orientation.webkitCompassHeading)) {
+        value = orientation.webkitCompassHeading;
+      } else if (orientation.absolute && typeof orientation.alpha === "number" && Number.isFinite(orientation.alpha)) {
+        value = (360 - orientation.alpha + 360) % 360;
+      }
+      if (value !== null) {
+        setHeading(value);
+        setCompassStatus("البوصلة تعمل — حرّك الهاتف ببطء حتى تستقر القراءة");
+      }
+    };
+
+    window.addEventListener("deviceorientationabsolute", handleOrientation as EventListener, true);
+    window.addEventListener("deviceorientation", handleOrientation as EventListener, true);
+    return () => {
+      window.removeEventListener("deviceorientationabsolute", handleOrientation as EventListener, true);
+      window.removeEventListener("deviceorientation", handleOrientation as EventListener, true);
+    };
+  }, [compassEnabled]);
+
+  async function enableCompass() {
+    setCompassStatus("جارٍ تفعيل مستشعر الاتجاه...");
+    try {
+      const orientationConstructor = DeviceOrientationEvent as typeof DeviceOrientationEvent & CompassPermission;
+      if (typeof orientationConstructor.requestPermission === "function") {
+        const permission = await orientationConstructor.requestPermission();
+        if (permission !== "granted") {
+          setCompassStatus("لم يُمنح إذن مستشعر الاتجاه. يمكنك السماح به من إعدادات المتصفح.");
+          return;
+        }
+      }
+      setHeading(null);
+      setCompassEnabled(true);
+      setCompassStatus("بانتظار قراءة المستشعر...");
+    } catch {
+      setCompassStatus("تعذر تشغيل البوصلة. تحقق من أذونات المستشعر واستخدم اتصالاً آمناً HTTPS.");
+    }
+  }
 
   const loadPrayerData = useCallback(async (latitude: number, longitude: number) => {
     setLoading(true);
@@ -152,22 +201,45 @@ export default function PrayerPage() {
 
           {bearing !== null && (
             <section className="mt-5 rounded-3xl border border-[#e1e9df] bg-white p-5 text-center shadow-sm">
-              <h2 className="font-bold">اتجاه القبلة</h2>
-              <p className="mt-2 text-sm text-[#718176]">الاتجاه محسوب من الشمال الجغرافي، وليس بوصلة حية.</p>
-              <div className="relative mx-auto mt-5 flex h-56 w-56 items-center justify-center rounded-full border-[10px] border-[#edf2e9] bg-[#f8faf6]">
-                <span className="absolute top-2 text-xs font-bold text-[#718176]">شمال</span>
-                <span className="absolute bottom-2 text-xs text-[#718176]">جنوب</span>
-                <span className="absolute right-2 text-xs text-[#718176]">شرق</span>
-                <span className="absolute left-2 text-xs text-[#718176]">غرب</span>
-                <div className="absolute h-40 w-px bg-[#dbe4d9]" />
-                <div className="absolute h-px w-40 bg-[#dbe4d9]" />
-                <div className="relative flex h-36 w-36 items-center justify-center rounded-full border border-[#dce5d9] bg-white">
-                  <div className="absolute h-28 w-1 origin-center rounded-full bg-[#d5c28d]" style={{ transform: `rotate(${bearing}deg) translateY(-14px)` }} />
-                  <span className="z-10 flex h-12 w-12 items-center justify-center rounded-full bg-[#315c43] text-2xl text-[#f0dfae]">۞</span>
+              <h2 className="font-bold">بوصلة القبلة</h2>
+              <p className="mt-2 text-sm leading-6 text-[#718176]">فعّل مستشعر الاتجاه ليشير السهم إلى القبلة أثناء تدوير الهاتف.</p>
+              <button type="button" onClick={enableCompass} className="mt-3 rounded-xl bg-[#315c43] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#244a34]">
+                {compassEnabled ? "إعادة تفعيل البوصلة" : "تشغيل البوصلة"}
+              </button>
+              <p aria-live="polite" className="mt-3 text-xs text-[#849187]">{compassStatus}</p>
+              <div className="relative mx-auto mt-5 flex h-64 w-64 items-center justify-center rounded-full border-[10px] border-[#edf2e9] bg-[#f8faf6] shadow-inner">
+                <div className="absolute inset-0 transition-transform duration-200" style={{ transform: `rotate(${heading === null ? 0 : -heading}deg)` }}>
+                  <span className="absolute left-1/2 top-2 -translate-x-1/2 text-sm font-black text-[#315c43]">شمال N</span>
+                  <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-xs font-semibold text-[#718176]">جنوب S</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#718176]">شرق E</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#718176]">غرب W</span>
+                  <div className="absolute left-1/2 top-1/2 h-[88%] w-px -translate-x-1/2 -translate-y-1/2 bg-[#dbe4d9]" />
+                  <div className="absolute left-1/2 top-1/2 h-px w-[88%] -translate-x-1/2 -translate-y-1/2 bg-[#dbe4d9]" />
+                </div>
+                <div className="absolute inset-0" style={{ transform: `rotate(${heading === null ? bearing : bearing - heading}deg)` }}>
+                  <div className="absolute left-1/2 top-5 flex -translate-x-1/2 flex-col items-center">
+                    <span className="text-xs font-bold text-[#9a762f]">القبلة</span>
+                    <span className="mt-1 h-0 w-0 border-x-[11px] border-b-[27px] border-x-transparent border-b-[#b28b42]" />
+                  </div>
+                </div>
+                <div className="z-10 flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-[#315c43] text-3xl text-[#f0dfae] shadow-md">۞</div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-[#f5f7f2] p-3">
+                  <p className="text-xs text-[#849187]">زاوية القبلة من الشمال</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-[#315c43]">{bearing.toFixed(1)}°</p>
+                </div>
+                <div className="rounded-xl bg-[#f5f7f2] p-3">
+                  <p className="text-xs text-[#849187]">اتجاه الهاتف</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-[#315c43]">{heading === null ? "—" : `${heading.toFixed(0)}°`}</p>
                 </div>
               </div>
-              <p className="mt-4 text-2xl font-bold tabular-nums text-[#315c43]">{bearing.toFixed(1)}°</p>
-              <p className="mt-1 text-xs text-[#849187]">زاوية القبلة باتجاه عقارب الساعة من الشمال</p>
+              <p className="mt-3 text-xs leading-6 text-[#849187]">
+                {heading === null
+                  ? "قبل تشغيل المستشعر، يظهر سهم القبلة نسبةً إلى الشمال. بعد التشغيل يدور القرص مع الهاتف ويبقى سهم القبلة في اتجاهها."
+                  : `وجّه أعلى الهاتف نحو السهم الذهبي. الزاوية المتبقية: ${((bearing - heading + 360) % 360).toFixed(1)}° من اتجاه الشمال.`}
+              </p>
+              <p className="mt-2 text-[11px] leading-5 text-[#a0aaa0]">دقة البوصلة تعتمد على مستشعر جهازك ومعايرته، وقد تتأثر بالمغناطيس والمعادن. استخدمها كدليل تقريبي وتحقق من الاتجاه عند الشك.</p>
             </section>
           )}
         </>
