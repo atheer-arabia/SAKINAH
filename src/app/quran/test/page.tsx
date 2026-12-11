@@ -1,0 +1,210 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+
+type Surah = { number: number; name: string; numberOfAyahs: number };
+type Ayah = { numberInSurah: number; text: string; audio?: string };
+type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null };
+type TestResult = { date: string; surah: number; ayah: number; rating: "mastered" | "retry" };
+const API = "https://api.alquran.cloud/v1";
+const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
+const SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
+const TEST_HISTORY_KEY = "sakina.quran.self-test-history.v1";
+
+function localDate(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function readObject<T>(key: string): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return {} as T;
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {} as T;
+  } catch {
+    return {} as T;
+  }
+}
+function nextReviewInterval(interval: number) {
+  if (interval <= 1) return 3;
+  if (interval <= 3) return 7;
+  if (interval <= 7) return 14;
+  return 30;
+}
+
+export default function QuranSelfTestPage() {
+  const [surahs, setSurahs] = useState<Surah[]>([]);
+  const [selected, setSelected] = useState(1);
+  const [memorization, setMemorization] = useState<Record<string, string>>({});
+  const [schedule, setSchedule] = useState<Record<string, ReviewItem>>({});
+  const [ayahs, setAyahs] = useState<Ayah[]>([]);
+  const [questionKeys, setQuestionKeys] = useState<string[]>([]);
+  const [position, setPosition] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [answers, setAnswers] = useState<("mastered" | "retry")[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingAyahs, setLoadingAyahs] = useState(false);
+  const [error, setError] = useState("");
+  const [finished, setFinished] = useState(false);
+  const [history, setHistory] = useState<TestResult[]>([]);
+
+  useEffect(() => {
+    setMemorization(readObject<Record<string, string>>(MEMORIZATION_KEY));
+    setSchedule(readObject<Record<string, ReviewItem>>(SCHEDULE_KEY));
+    try {
+      const raw = localStorage.getItem(TEST_HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) setHistory(parsed as TestResult[]);
+    } catch { /* تجاهل سجل الاختبار التالف */ }
+    fetch(`${API}/surah`)
+      .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((result) => setSurahs(result.data as Surah[]))
+      .catch(() => setError("تعذر تحميل فهرس السور. تحقق من الإنترنت ثم أعد المحاولة."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const currentSurah = surahs.find((surah) => surah.number === selected);
+  const candidates = useMemo(() => {
+    if (!currentSurah) return [];
+    return Array.from({ length: currentSurah.numberOfAyahs }, (_, index) => index + 1)
+      .filter((ayah) => memorization[`${selected}:${ayah}`] === "memorized");
+  }, [currentSurah, memorization, selected]);
+
+  const currentAyahNumber = questionKeys[position] ? Number(questionKeys[position].split(":")[1]) : null;
+  const currentAyah = ayahs.find((ayah) => ayah.numberInSurah === currentAyahNumber);
+  const testedCount = answers.length;
+  const masteredCount = answers.filter((answer) => answer === "mastered").length;
+
+  async function startTest() {
+    setError("");
+    setFinished(false);
+    setRevealed(false);
+    setAnswers([]);
+    setPosition(0);
+    if (!candidates.length) {
+      setError("لا توجد آيات محددة كمحفوظة في هذه السورة. علّم بعض الآيات كمحفوظة من المصحف أولاً.");
+      return;
+    }
+    setLoadingAyahs(true);
+    try {
+      const response = await fetch(`${API}/surah/${selected}/ar.alafasy`);
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      const loaded = result.data.ayahs as Ayah[];
+      const shuffled = [...candidates].sort(() => Math.random() - 0.5).slice(0, Math.min(5, candidates.length));
+      setAyahs(loaded);
+      setQuestionKeys(shuffled.map((ayah) => `${selected}:${ayah}`));
+    } catch {
+      setError("تعذر تحميل آيات الاختبار. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+    } finally {
+      setLoadingAyahs(false);
+    }
+  }
+
+  function recordAnswer(rating: "mastered" | "retry") {
+    if (!currentAyahNumber || !currentAyah) return;
+    const key = `${selected}:${currentAyahNumber}`;
+    const today = localDate(new Date());
+    const previous = schedule[key] ?? { dueDate: today, interval: 1, reviewedAt: null };
+    const interval = rating === "mastered" ? nextReviewInterval(previous.interval) : 1;
+    const due = new Date();
+    due.setDate(due.getDate() + (rating === "mastered" ? interval : 1));
+    const nextSchedule = {
+      ...schedule,
+      [key]: { dueDate: localDate(due), interval, reviewedAt: today },
+    };
+    const nextMemorization = { ...memorization, [key]: "memorized" };
+    const result: TestResult = { date: today, surah: selected, ayah: currentAyahNumber, rating };
+    const nextHistory = [result, ...history].slice(0, 200);
+    setSchedule(nextSchedule);
+    setMemorization(nextMemorization);
+    setHistory(nextHistory);
+    localStorage.setItem(SCHEDULE_KEY, JSON.stringify(nextSchedule));
+    localStorage.setItem(MEMORIZATION_KEY, JSON.stringify(nextMemorization));
+    localStorage.setItem(TEST_HISTORY_KEY, JSON.stringify(nextHistory));
+    setAnswers((current) => [...current, rating]);
+    setRevealed(false);
+    if (position + 1 >= questionKeys.length) setFinished(true);
+    else setPosition((current) => current + 1);
+  }
+
+  function resetTest() {
+    setQuestionKeys([]);
+    setAyahs([]);
+    setAnswers([]);
+    setPosition(0);
+    setRevealed(false);
+    setFinished(false);
+    setError("");
+  }
+
+  const todayHistory = history.filter((item) => item.date === localDate(new Date()));
+  const todayMastered = todayHistory.filter((item) => item.rating === "mastered").length;
+
+  return (
+    <main dir="rtl" className="min-h-screen bg-[#f7f8f3] px-4 py-6 text-[#20392d]">
+      <div className="mx-auto max-w-3xl">
+        <Link href="/quran" className="text-sm text-[#688271]">← العودة إلى المصحف</Link>
+        <header className="mb-6 mt-7 rounded-[28px] bg-[#175c40] p-6 text-white shadow-sm">
+          <p className="text-sm text-[#e8d7a8]">سَكِينَة · اختبر تثبيت حفظك</p>
+          <h1 className="mt-3 text-3xl font-bold">التسميع الذاتي</h1>
+          <p className="mt-3 text-sm leading-7 text-[#e1eee5]">اختر سورة، اقرأ الآية من حفظك دون النظر، ثم اكشف النص وقيّم أداءك بصدق. الاختبار ذاتي ولا يستمع إلى صوتك أو يصححه آلياً.</p>
+          <div className="mt-5 flex gap-3">
+            <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">أسئلة اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayHistory.length}</p></div>
+            <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">إتقان اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayMastered}</p></div>
+          </div>
+        </header>
+
+        {!questionKeys.length && !finished && <section className="rounded-2xl border border-[#e5e9df] bg-white p-5">
+          <h2 className="font-bold text-[#315c43]">إعداد جلسة التسميع</h2>
+          <label htmlFor="test-surah" className="mb-2 mt-4 block text-sm font-semibold">اختر السورة</label>
+          <select id="test-surah" value={selected} onChange={(event) => setSelected(Number(event.target.value))} className="w-full rounded-xl border border-[#dfe6dc] bg-white px-4 py-3">
+            {surahs.map((surah) => <option key={surah.number} value={surah.number}>{surah.number}. {surah.name}</option>)}
+          </select>
+          <div className="mt-4 rounded-xl bg-[#f5f7f1] p-4">
+            <p className="text-sm font-bold text-[#315c43]">{currentSurah?.name ?? "السورة المحددة"}</p>
+            <p className="mt-1 text-xs leading-6 text-[#849187]">لديك {candidates.length} آية مسجلة كمحفوظة في هذه السورة. ستختار الجلسة حتى 5 آيات عشوائياً منها.</p>
+          </div>
+          {loading && <p className="mt-3 text-xs text-[#849187]">جارٍ تحميل فهرس السور...</p>}
+          {error && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{error}</p>}
+          <button type="button" disabled={loading || loadingAyahs || !candidates.length} onClick={startTest} className="mt-5 w-full rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{loadingAyahs ? "جارٍ إعداد الأسئلة..." : "ابدأ التسميع"}</button>
+          <p className="mt-3 text-center text-xs text-[#849187]">لا تظهر إلا الآيات التي سبق أن علّمتها كمحفوظة.</p>
+        </section>}
+
+        {questionKeys.length > 0 && !finished && currentAyahNumber !== null && <section className="rounded-2xl border border-[#e5e9df] bg-white p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <span className="rounded-full bg-[#eaf0e8] px-3 py-1.5 text-xs font-semibold text-[#315c43]">{currentSurah?.name} · الآية {currentAyahNumber}</span>
+            <span className="text-xs tabular-nums text-[#849187]">السؤال {position + 1} من {questionKeys.length}</span>
+          </div>
+          <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#edf1e9]"><div className="h-full rounded-full bg-[#719477]" style={{ width: `${((position + 1) / questionKeys.length) * 100}%` }} /></div>
+          <div className="my-8 rounded-2xl bg-[#f5f7f1] px-4 py-10 text-center">
+            <p className="text-sm font-semibold text-[#315c43]">استحضر الآية من حفظك</p>
+            <p className="mt-3 text-sm leading-7 text-[#718477]">حاول تسميع الآية بصوت مسموع قبل كشف النص، ثم قارن تلاوتك بالنص.</p>
+            {revealed ? <p className="mt-6 text-right text-[25px] leading-[2.2] text-[#243d30]">{currentAyah?.text ?? "تعذر العثور على نص الآية."}</p> : <div className="mt-6 text-3xl tracking-[0.4em] text-[#b8c7b8]">•••••</div>}
+          </div>
+          {!revealed ? <button type="button" onClick={() => setRevealed(true)} className="w-full rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white">اكشف نص الآية وقارن</button> : <div>
+            {currentAyah?.audio && <audio controls preload="none" src={currentAyah.audio} className="mb-4 w-full" aria-label="استمع إلى تلاوة الآية للمقارنة" />}
+            <p className="mb-3 text-center text-sm font-semibold text-[#315c43]">كيف كان تسميعك؟</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button type="button" onClick={() => recordAnswer("mastered")} className="rounded-xl bg-[#e5efe4] px-4 py-3 text-sm font-bold text-[#315c43]">متقن · أديتها بشكل صحيح</button>
+              <button type="button" onClick={() => recordAnswer("retry")} className="rounded-xl bg-[#faf0df] px-4 py-3 text-sm font-bold text-[#80632d]">أحتاج إلى مراجعة</button>
+            </div>
+          </div>}
+          <button type="button" onClick={resetTest} className="mt-5 w-full rounded-full border border-[#dfe6dc] px-4 py-2.5 text-xs text-[#718477]">إنهاء الجلسة</button>
+        </section>}
+
+        {finished && <section className="rounded-2xl border border-[#e5e9df] bg-white p-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#eaf0e8] text-2xl text-[#52765a]">✓</div>
+          <h2 className="mt-4 text-2xl font-bold text-[#315c43]">انتهت جلسة التسميع</h2>
+          <p className="mt-2 text-sm text-[#718477]">أجبت عن {testedCount} آيات، وأتقنت {masteredCount} منها.</p>
+          <div className="mt-5 h-3 overflow-hidden rounded-full bg-[#edf1e9]"><div className="h-full rounded-full bg-[#719477]" style={{ width: `${testedCount ? (masteredCount / testedCount) * 100 : 0}%` }} /></div>
+          <p className="mt-3 text-sm font-bold text-[#315c43]">{testedCount ? Math.round((masteredCount / testedCount) * 100) : 0}% إتقان في هذه الجلسة</p>
+          <p className="mt-3 text-xs leading-6 text-[#849187]">تم تحديث مواعيد المراجعة وفق تقييمك. الآيات التي تحتاج إلى مراجعة ستعود خلال يوم، والآيات المتقنة تنتقل إلى الفاصل التالي.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={resetTest} className="rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white">جلسة جديدة</button><Link href="/quran/progress" className="rounded-full border border-[#dfe6dc] px-5 py-3 text-sm font-semibold text-[#315c43]">عرض إنجاز الحفظ</Link></div>
+        </section>}
+
+        <p className="mt-5 text-center text-xs leading-6 text-[#8a968c]">التقييم يعتمد على مراجعتك الشخصية، وليس على تحليل صوتي أو تصحيح آلي. تُحفظ نتائج الجلسات ومواعيد المراجعة على هذا الجهاز.</p>
+      </div>
+    </main>
+  );
+}
