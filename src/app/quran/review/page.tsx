@@ -10,6 +10,7 @@ type ReviewEntry = { key: string; surah: number; ayah: number; item: ReviewItem 
 const API = "https://api.alquran.cloud/v1";
 const SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
 const REVIEW_HISTORY_KEY = "sakina.quran.review-history.v1";
+const REVIEW_DETAILS_KEY = "sakina.quran.review-details.v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
 
 function localDate(date: Date) {
@@ -105,6 +106,17 @@ export default function QuranReviewPage() {
       const cutoffKey = localDate(cutoff);
       for (const date of Object.keys(history)) if (date < cutoffKey) delete history[date];
       localStorage.setItem(REVIEW_HISTORY_KEY, JSON.stringify(history));
+
+      const savedDetails = safeObject<Record<string, string[]>>(localStorage.getItem(REVIEW_DETAILS_KEY));
+      const dailyDetails = Array.isArray(savedDetails[today]) ? savedDetails[today] : [];
+      const nextDetails = {
+        ...savedDetails,
+        [today]: [...new Set([...dailyDetails, entry.key])],
+      };
+      for (const date of Object.keys(nextDetails)) {
+        if (date < cutoffKey || !/^\d{4}-\d{2}-\d{2}$/.test(date)) delete nextDetails[date];
+      }
+      localStorage.setItem(REVIEW_DETAILS_KEY, JSON.stringify(nextDetails));
     } catch {
       // يبقى تحديث موعد المراجعة محفوظاً حتى إن تعذر تحديث السجل الإحصائي.
     }
