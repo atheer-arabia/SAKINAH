@@ -253,17 +253,27 @@ export default function JourneyPage() {
         </div>
         <div className="mt-5 grid grid-cols-10 gap-x-2 gap-y-3">
           {monthlyActivity.map((day) => (
-            <div key={day.key} className="text-center" title={day.key}>
-              <div className={`mx-auto flex aspect-square w-full items-center justify-center rounded-lg text-[10px] font-bold tabular-nums ${!day.recorded ? "border border-dashed border-[#dce5d9] text-[#b2bcb1]" : day.adhkar || day.reviews > 0 ? "bg-[#315c43] text-white" : day.goalCount > 0 || day.readCount > 0 ? "bg-[#315c43] text-white" : "bg-[#f1f4ed] text-[#879487]"}`}>
-                {day.recorded ? day.goalCount + day.readCount + day.reviews + day.adhkarPeriods : "·"}
+            <div key={day.key} className="text-center" title={`${day.key}: ${day.goalCount} أهداف، ${day.readCount} آيات، ${day.adhkarPeriods} فترات أذكار، ${day.reviews} مراجعات`}>
+              <div className={`mx-auto flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-lg ${day.recorded ? "bg-[#f7f8f4]" : "border border-dashed border-[#dce5d9]"}`}>
+                <div className="flex items-center justify-center gap-1">
+                  <span aria-label="أهداف" className={`h-1.5 w-1.5 rounded-full ${day.goalCount > 0 ? "bg-[#315c43]" : "bg-[#dce5d9]"}`} />
+                  <span aria-label="قراءة" className={`h-1.5 w-1.5 rounded-full ${day.readCount > 0 ? "bg-[#b18a3d]" : "bg-[#dce5d9]"}`} />
+                </div>
+                <div className="flex items-center justify-center gap-1">
+                  <span aria-label="أذكار" className={`h-1.5 w-1.5 rounded-full ${day.adhkarPeriods > 0 ? "bg-[#6486a5]" : "bg-[#dce5d9]"}`} />
+                  <span aria-label="مراجعة" className={`h-1.5 w-1.5 rounded-full ${day.reviews > 0 ? "bg-[#9b75a8]" : "bg-[#dce5d9]"}`} />
+                </div>
               </div>
               <p className="mt-1 text-[9px] text-[#9aa69b]">{day.day}</p>
             </div>
           ))}
         </div>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[10px] text-[#849187]">
-          <span>الرقم = أهداف + آيات + مراجعات + فترات أذكار مكتملة</span>
-          <span>· = لا يوجد سجل</span>
+          <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#315c43]" />الأهداف</span>
+          <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#b18a3d]" />قراءة القرآن</span>
+          <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#6486a5]" />الأذكار</span>
+          <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#9b75a8]" />مراجعة الحفظ</span>
+          <span>النقطة الملوّنة تعني وجود نشاط من هذا النوع</span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#edf0e9] pt-4">
           <div>
