@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 type Surah = { number: number; name: string; englishName: string; numberOfAyahs: number; revelationType: string };
-type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null };
+type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null; needsFixation?: boolean; mismatchCount?: number };
 type ProgressRow = { surah: Surah; memorized: number; review: number; percent: number };
 const API = "https://api.alquran.cloud/v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
 const SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
 const DAILY_TARGET_KEY = "sakina.quran.daily-target.v1";
+const REVIEW_HISTORY_KEY = "sakina.quran.review-history.v1";
+const REVIEW_DETAILS_KEY = "sakina.quran.review-details.v1";
+const TEST_HISTORY_KEY = "sakina.quran.self-test-history.v1";
 
 function localDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -34,12 +37,16 @@ export default function QuranProgressPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<"all" | "started" | "completed">("all");
+  const [reviewHistory, setReviewHistory] = useState<Record<string, number>>({});
+  const [reviewDetails, setReviewDetails] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     setMemorization(readObject<Record<string, "memorized" | "review">>(MEMORIZATION_KEY));
     setSchedule(readObject<Record<string, ReviewItem>>(SCHEDULE_KEY));
+    setReviewHistory(readObject<Record<string, number>>(REVIEW_HISTORY_KEY));
+    setReviewDetails(readObject<Record<string, string[]>>(REVIEW_DETAILS_KEY));
     try {
-      const rawHistory = localStorage.getItem("sakina.quran.self-test-history.v1");
+      const rawHistory = localStorage.getItem(TEST_HISTORY_KEY);
       const parsedHistory = rawHistory ? JSON.parse(rawHistory) : [];
       if (Array.isArray(parsedHistory)) setHistory(parsedHistory);
     } catch { /* تجاهل سجل التسميع التالف */ }
@@ -90,6 +97,50 @@ export default function QuranProgressPage() {
     : null;
   const visibleRows = rows.filter((row) => filter === "all" || (filter === "started" && row.memorized > 0 && row.memorized < row.surah.numberOfAyahs) || (filter === "completed" && row.memorized === row.surah.numberOfAyahs));
 
+  // متابعة المراجعة: كل رقم مشتق من سجل مخزّن فعلياً، دون بيانات مفترضة.
+  const scheduledKeys = Object.keys(schedule).filter((key) => /^\d+:\d+$/.test(key) && memorization[key] === "memorized");
+  const reviewedKeySet = new Set(Object.values(reviewDetails).flatMap((list) => (Array.isArray(list) ? list : [])));
+  const reviewedAyahCount = [...reviewedKeySet].filter((key) => memorization[key] === "memorized").length;
+  const fixationKeys = [...new Set([...scheduledKeys.filter((key) => schedule[key]?.needsFixation === true), ...retryKeys])];
+  const surahNames = new Map(surahs.map((surah) => [surah.number, surah.name]));
+  const topSurahs = rows
+    .filter((row) => row.memorized > 0)
+    .sort((a, b) => b.percent - a.percent || b.memorized - a.memorized)
+    .slice(0, 3);
+
+  function daysBack(offset: number) {
+    const date = new Date();
+    date.setDate(date.getDate() - offset);
+    return localDate(date);
+  }
+  // عدد الأيام (بما فيها اليوم) التي سُجّلت فيها مراجعة واحدة على الأقل من صفحة المراجعة.
+  function activeDays(days: number) {
+    let active = 0;
+    for (let offset = 0; offset < days; offset++) {
+      if ((Number(reviewHistory[daysBack(offset)]) || 0) > 0) active++;
+    }
+    return active;
+  }
+  const active7 = activeDays(7);
+  const active30 = activeDays(30);
+  const adherence7 = Math.round((active7 / 7) * 100);
+  const adherence30 = Math.round((active30 / 30) * 100);
+  const timeline = Array.from({ length: 30 }, (_, index) => {
+    const date = daysBack(29 - index);
+    const tests = history.filter((item) => item.date === date);
+    return {
+      date,
+      reviews: Number(reviewHistory[date]) || 0,
+      tests: tests.length,
+    };
+  });
+  const timelineMax = Math.max(1, ...timeline.map((day) => Math.max(day.reviews, day.tests)));
+
+  function ayahLabel(key: string) {
+    const [surah, ayah] = key.split(":").map(Number);
+    return `${surahNames.get(surah) ?? surah} · الآية ${ayah.toLocaleString("ar")}`;
+  }
+
   function changeTarget(value: number) {
     const safe = Math.min(50, Math.max(1, Math.floor(value) || 1));
     setDailyTarget(safe);
@@ -127,6 +178,76 @@ export default function QuranProgressPage() {
             <div className="rounded-xl bg-[#faf6eb] p-4"><p className="text-xs text-[#92763d]">مراجعة الحفظ السابق</p><p className="mt-1 text-xl font-bold text-[#80632d]">{reviewPlanKeys.length} آية ضمن مراجعة اليوم</p><p className="mt-1 text-xs text-[#92763d]">{dueTodayCount} موعدها اليوم · {overdueCount} متأخرة · {retryKeys.length} تحتاج تثبيتاً حسب آخر تسميع.</p></div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2"><Link href={nextUnmemorized && nextAyah ? `/quran?surah=${nextUnmemorized.surah.number}#ayah-${nextAyah}` : "/quran"} className="rounded-full bg-[#175c40] px-4 py-2.5 text-sm font-semibold text-white">ابدأ الحفظ من المصحف</Link><Link href="/quran/review" className="rounded-full border border-[#dfe6dc] px-4 py-2.5 text-sm font-semibold text-[#315c43]">ابدأ مراجعة اليوم ({reviewPlanKeys.length})</Link><Link href="/quran/test" className="rounded-full border border-[#dfe6dc] px-4 py-2.5 text-sm font-semibold text-[#315c43]">اختبر حفظك</Link></div>
+        </section>
+
+        <section className="mb-5">
+          <h2 className="mb-3 font-bold text-[#315c43]">متابعة المراجعة</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-[#e5e9df] bg-white p-4"><p className="text-xs text-[#849187]">آيات محفوظة</p><p className="mt-2 text-2xl font-bold text-[#315c43] tabular-nums">{totalMemorized.toLocaleString("ar")}</p></div>
+            <div className="rounded-2xl border border-[#e5e9df] bg-white p-4"><p className="text-xs text-[#849187]">مجدولة للمراجعة</p><p className="mt-2 text-2xl font-bold text-[#315c43] tabular-nums">{scheduledKeys.length.toLocaleString("ar")}</p><p className="mt-1 text-[11px] text-[#8a968c]">لها موعد مراجعة قادم</p></div>
+            <div className="rounded-2xl border border-[#e5e9df] bg-white p-4"><p className="text-xs text-[#849187]">مراجعات متأخرة</p><p className="mt-2 text-2xl font-bold text-[#80632d] tabular-nums">{overdueCount.toLocaleString("ar")}</p><p className="mt-1 text-[11px] text-[#8a968c]">تجاوزت موعدها</p></div>
+            <div className="rounded-2xl border border-[#e5e9df] bg-white p-4"><p className="text-xs text-[#849187]">آيات راجعتها فعلياً</p><p className="mt-2 text-2xl font-bold text-[#315c43] tabular-nums">{reviewedAyahCount.toLocaleString("ar")}</p><p className="mt-1 text-[11px] text-[#8a968c]">من صفحة المراجعة، آخر 90 يوماً</p></div>
+            <div className="rounded-2xl border border-[#e5e9df] bg-white p-4"><p className="text-xs text-[#849187]">الالتزام خلال 7 أيام</p><p className="mt-2 text-2xl font-bold text-[#315c43] tabular-nums">{adherence7}%</p><p className="mt-1 text-[11px] text-[#8a968c]">{active7.toLocaleString("ar")} من 7 أيام بمراجعة</p></div>
+            <div className="rounded-2xl border border-[#e5e9df] bg-white p-4"><p className="text-xs text-[#849187]">الالتزام خلال 30 يوماً</p><p className="mt-2 text-2xl font-bold text-[#315c43] tabular-nums">{adherence30}%</p><p className="mt-1 text-[11px] text-[#8a968c]">{active30.toLocaleString("ar")} من 30 يوماً بمراجعة</p></div>
+          </div>
+          <p className="mt-2 text-xs leading-6 text-[#8a968c]">«مجدولة» تعني آية محفوظة لها موعد مراجعة قادم. «راجعتها فعلياً» تحسب المراجعات المكتملة من صفحة المراجعة فقط. الالتزام هو نسبة الأيام التي سُجّلت فيها مراجعة.</p>
+        </section>
+
+        <section className="mb-5 rounded-2xl border border-[#e5e9df] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold text-[#315c43]">نشاط آخر 30 يوماً</h2>
+            <div className="flex gap-3 text-xs text-[#718477]">
+              <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#719477]" />مراجعات</span>
+              <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#e0c27a]" />تسميعات</span>
+            </div>
+          </div>
+          <div className="mt-4 flex h-32 items-end gap-[3px]" role="img" aria-label="رسم بياني لعدد المراجعات والتسميعات خلال آخر 30 يوماً">
+            {timeline.map((day) => (
+              <div key={day.date} title={`${day.date}: ${day.reviews} مراجعة، ${day.tests} تسميع`} className="flex h-full flex-1 items-end gap-[1px]">
+                <div className="w-1/2 rounded-t-sm bg-[#719477]" style={{ height: `${(day.reviews / timelineMax) * 100}%`, minHeight: day.reviews ? 3 : 0 }} />
+                <div className="w-1/2 rounded-t-sm bg-[#e0c27a]" style={{ height: `${(day.tests / timelineMax) * 100}%`, minHeight: day.tests ? 3 : 0 }} />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between text-[10px] text-[#8a968c]"><span>قبل 30 يوماً</span><span>اليوم</span></div>
+          <p className="mt-3 text-xs leading-6 text-[#8a968c]">يعرض الرسم عدد المراجعات المسجّلة وعدد محاولات التسميع في كل يوم. لا يُخزَّن تاريخ إضافة كل آية إلى الحفظ، لذلك لا يُعرض تطور الحفظ نفسه عبر الزمن. سجل التسميع يحتفظ بآخر 200 محاولة فقط.</p>
+        </section>
+
+        <section className="mb-5 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-[#e5e9df] bg-white p-5">
+            <h2 className="font-bold text-[#315c43]">أكثر السور تقدماً</h2>
+            {topSurahs.length === 0 ? (
+              <p className="mt-3 text-sm text-[#849187]">لم تحدد أي آية محفوظة بعد.</p>
+            ) : (
+              <ol className="mt-3 space-y-3">
+                {topSurahs.map((row, index) => (
+                  <li key={row.surah.number} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-[#315c43]">{index + 1}. {row.surah.name}</span>
+                    <span className="shrink-0 font-bold tabular-nums text-[#80632d]">{row.percent}% · {row.memorized.toLocaleString("ar")} آية</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+          <div className="rounded-2xl border border-[#e5e9df] bg-white p-5">
+            <h2 className="font-bold text-[#315c43]">آيات تحتاج إلى تثبيت ({fixationKeys.length.toLocaleString("ar")})</h2>
+            <p className="mt-1 text-xs leading-6 text-[#849187]">آيات حفظتها وأظهر آخر تسميع أو مراجعة أنها تحتاج إلى تثبيت.</p>
+            {fixationKeys.length === 0 ? (
+              <p className="mt-3 text-sm text-[#849187]">لا توجد آيات تحتاج إلى تثبيت حالياً.</p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {fixationKeys.slice(0, 10).map((key) => {
+                  const [surah, ayah] = key.split(":");
+                  return (
+                    <li key={key}>
+                      <Link href={`/quran?surah=${surah}#ayah-${ayah}`} className="block rounded-lg bg-[#faf6eb] px-3 py-2 text-sm text-[#80632d]">{ayahLabel(key)}</Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {fixationKeys.length > 10 && <p className="mt-2 text-xs text-[#849187]">وهناك {(fixationKeys.length - 10).toLocaleString("ar")} آية أخرى تحتاج إلى تثبيت لم تُعرض هنا.</p>}
+          </div>
         </section>
 
         {error && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{error}</div>}
