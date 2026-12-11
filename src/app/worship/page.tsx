@@ -124,6 +124,12 @@ function localDateKey() {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+function localDateKeyFromDate(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 const evening: Dhikr[] = morning.map((item) =>
   item.id === "sayyid"
@@ -250,6 +256,19 @@ export default function WorshipPage() {
     try {
       localStorage.setItem(dailyKey, JSON.stringify({ date: today, counts: progress }));
       localStorage.setItem(key, JSON.stringify(progress));
+      const historyKey = "sakina.adhkar.completion-history.v1";
+      const savedHistory = JSON.parse(localStorage.getItem(historyKey) || "{}");
+      const history = savedHistory && typeof savedHistory === "object" && !Array.isArray(savedHistory) ? savedHistory : {};
+      const targetsMet = items.every((item) => (progress[item.id] ?? 0) >= item.count);
+      const dayRecord = history[today] && typeof history[today] === "object" ? history[today] : {};
+      if (targetsMet) {
+        history[today] = { ...dayRecord, [period]: true };
+        const cutoff = new Date();
+        cutoff.setDate(cutoff.getDate() - 89);
+        const cutoffKey = localDateKeyFromDate(cutoff);
+        for (const date of Object.keys(history)) if (date < cutoffKey) delete history[date];
+        localStorage.setItem(historyKey, JSON.stringify(history));
+      }
     } catch {
       // Progress remains available in the current session if storage is unavailable.
     }
