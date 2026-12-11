@@ -25,6 +25,13 @@ type PrayerResponse = {
   status?: string;
 };
 
+const PRAYER_CACHE_KEY = "sakina.prayer-times.v1";
+
+function localDateKey() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 const prayerNames: { key: keyof PrayerTimes; label: string }[] = [
   { key: "Fajr", label: "الفجر" },
   { key: "Sunrise", label: "الشروق" },
@@ -60,6 +67,24 @@ export default function PrayerPage() {
   const [loading, setLoading] = useState(false);
   const [notificationEnabled, setNotificationEnabled] = useState(false);
   const [nextPrayer, setNextPrayer] = useState<{ label: string; time: string; remaining: string } | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PRAYER_CACHE_KEY);
+      if (!raw) return;
+      const cached = JSON.parse(raw) as { date?: string; timings?: PrayerTimes; hijriDate?: string; gregorianDate?: string; timezone?: string; methodName?: string; method?: string };
+      if (cached.date !== localDateKey() || !cached.timings?.Fajr || !cached.timings?.Maghrib) return;
+      setTimes(cached.timings);
+      setHijriDate(cached.hijriDate ?? "");
+      setGregorianDate(cached.gregorianDate ?? "");
+      setTimezone(cached.timezone ?? "");
+      setMethodName(cached.methodName ?? "");
+      if (cached.method) setMethod(cached.method);
+      setLocationLabel("مواقيت محفوظة لهذا اليوم على هذا الجهاز");
+    } catch {
+      // تجاهل النسخة المحلية غير الصالحة.
+    }
+  }, []);
 
   useEffect(() => {
     if (!times) {
@@ -175,11 +200,29 @@ export default function PrayerPage() {
       if (!response.ok) throw new Error("تعذر جلب مواقيت الصلاة من المصدر.");
       const json = (await response.json()) as PrayerResponse;
       if (!json.data?.timings) throw new Error("لم تصل بيانات مواقيت الصلاة بشكل صحيح.");
+      const nextHijriDate = [json.data.date?.hijri?.date, json.data.date?.hijri?.month?.ar].filter(Boolean).join(" ");
+      const nextGregorianDate = json.data.date?.readable ?? "";
+      const nextTimezone = json.data.meta?.timezone ?? "";
+      const nextMethodName = json.data.meta?.method?.name ?? "";
       setTimes(json.data.timings);
-      setGregorianDate(json.data.date?.readable ?? "");
-      setHijriDate([json.data.date?.hijri?.date, json.data.date?.hijri?.month?.ar].filter(Boolean).join(" "));
-      setTimezone(json.data.meta?.timezone ?? "");
-      setMethodName(json.data.meta?.method?.name ?? "");
+      setGregorianDate(nextGregorianDate);
+      setHijriDate(nextHijriDate);
+      setTimezone(nextTimezone);
+      setMethodName(nextMethodName);
+      try {
+        localStorage.setItem(PRAYER_CACHE_KEY, JSON.stringify({
+          date: localDateKey(),
+          timings: json.data.timings,
+          hijriDate: nextHijriDate,
+          gregorianDate: nextGregorianDate,
+          timezone: nextTimezone,
+          methodName: nextMethodName,
+          method,
+          savedAt: new Date().toISOString(),
+        }));
+      } catch {
+        // تبقى المواقيت متاحة في الصفحة الحالية حتى إن تعذر التخزين.
+      }
       setBearing(qiblaBearing(latitude, longitude));
       setLocationLabel("الموقع الذي سمحت للتطبيق باستخدامه");
     } catch (cause) {
