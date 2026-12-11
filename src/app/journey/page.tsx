@@ -112,7 +112,6 @@ export default function JourneyPage() {
     } catch { /* تبقى قائمة التعويض في الذاكرة الحالية */ }
   }, [recovery, loaded]);
 
-  const todayKey = new Date().toLocaleDateString("en-CA");
   const lastSevenDays = useMemo(() => {
     const records = new Map(history.map((item) => [item.date, item]));
     return Array.from({ length: 7 }, (_, index) => {
