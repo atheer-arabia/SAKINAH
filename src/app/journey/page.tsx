@@ -58,8 +58,12 @@ export default function JourneyPage() {
     setLastRead(readPosition(LAST_READ_KEY));
     setBookmark(readPosition(BOOKMARK_KEY));
     try {
-      const morning = JSON.parse(localStorage.getItem("sakina.adhkar.morning.v1") || "{}");
-      const evening = JSON.parse(localStorage.getItem("sakina.adhkar.evening.v1") || "{}");
+      const today = new Date();
+      const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      const morningSaved = JSON.parse(localStorage.getItem("sakina.adhkar.morning.v1.daily") || "null");
+      const eveningSaved = JSON.parse(localStorage.getItem("sakina.adhkar.evening.v1.daily") || "null");
+      const morning = morningSaved?.date === dateKey ? morningSaved.counts || {} : {};
+      const evening = eveningSaved?.date === dateKey ? eveningSaved.counts || {} : {};
       const completedCount = (values: Record<string, number>) => {
         const targets: Record<string, number> = { kursi: 1, ikhlas: 3, falaq: 3, nas: 3, sayyid: 1, raditu: 3, subhan: 100 };
         return Object.entries(targets).filter(([id, target]) => (values[id] || 0) >= target).length;
