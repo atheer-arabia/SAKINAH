@@ -275,6 +275,43 @@ export default function QuranSelfTestPage() {
 
   const todayHistory = history.filter((item) => item.date === localDate(new Date()));
   const todayMastered = todayHistory.filter((item) => item.rating === "mastered").length;
+  const weeklyStats = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() - (6 - index));
+      const key = localDate(date);
+      const entries = history.filter((item) => item.date === key);
+      return {
+        key,
+        label: new Intl.DateTimeFormat("ar", { weekday: "short" }).format(date),
+        total: entries.length,
+        mastered: entries.filter((item) => item.rating === "mastered").length,
+        retry: entries.filter((item) => item.rating === "retry").length,
+      };
+    });
+    const seen = new Set<string>();
+    const latestByAyah = history.filter((item) => {
+      const key = `${item.surah}:${item.ayah}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const needsReview = latestByAyah
+      .filter((item) => item.rating === "retry")
+      .slice(0, 8)
+      .map((item) => ({
+        ...item,
+        surahName: surahs.find((surah) => surah.number === item.surah)?.name ?? `سورة رقم ${item.surah}`,
+      }));
+    return {
+      days,
+      total: days.reduce((sum, day) => sum + day.total, 0),
+      mastered: days.reduce((sum, day) => sum + day.mastered, 0),
+      retry: days.reduce((sum, day) => sum + day.retry, 0),
+      needsReview,
+      maxDaily: Math.max(1, ...days.map((day) => day.total)),
+    };
+  }, [history, surahs]);
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#f7f8f3] px-4 py-6 text-[#20392d]">
@@ -289,6 +326,62 @@ export default function QuranSelfTestPage() {
             <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">إتقان اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayMastered}</p></div>
           </div>
         </header>
+
+        <section className="mb-5 rounded-2xl border border-[#e5e9df] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold text-[#315c43]">سجل تقدمك</h2>
+            <span className="text-xs text-[#849187]">آخر 7 أيام · محفوظ على هذا الجهاز</span>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-xl bg-[#f5f7f1] p-3 text-center">
+              <p className="text-xs text-[#849187]">محاولات</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-[#315c43]">{weeklyStats.total}</p>
+            </div>
+            <div className="rounded-xl bg-[#eaf0e8] p-3 text-center">
+              <p className="text-xs text-[#688271]">متقنة</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-[#315c43]">{weeklyStats.mastered}</p>
+            </div>
+            <div className="rounded-xl bg-[#faf0df] p-3 text-center">
+              <p className="text-xs text-[#80632d]">تحتاج مراجعة</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-[#80632d]">{weeklyStats.retry}</p>
+            </div>
+          </div>
+          <div className="mt-5">
+            <p className="mb-3 text-xs font-semibold text-[#688271]">نشاط التسميع اليومي</p>
+            <div className="grid grid-cols-7 items-end gap-2">
+              {weeklyStats.days.map((day) => <div key={day.key} className="flex min-w-0 flex-col items-center gap-2">
+                <span className="text-[10px] tabular-nums text-[#849187]">{day.total}</span>
+                <div className="flex h-24 w-full items-end overflow-hidden rounded-md bg-[#f1f4ed]">
+                  <div className="flex w-full flex-col justify-end" style={{ height: "100%" }}>
+                    <div className="w-full bg-[#d8b875]" style={{ height: `${(day.retry / weeklyStats.maxDaily) * 100}%` }} />
+                    <div className="w-full bg-[#719477]" style={{ height: `${(day.mastered / weeklyStats.maxDaily) * 100}%` }} />
+                  </div>
+                </div>
+                <span className="text-[10px] text-[#849187]">{day.label}</span>
+              </div>)}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-[#849187]">
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#719477]" /> متقن</span>
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#d8b875]" /> يحتاج مراجعة</span>
+            </div>
+          </div>
+          <div className="mt-5 border-t border-[#edf0e9] pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#315c43]">آيات تحتاج إلى إعادة مراجعة</h3>
+              <span className="text-xs text-[#849187]">حسب آخر تقييم لكل آية</span>
+            </div>
+            {weeklyStats.needsReview.length ? <ul className="mt-3 divide-y divide-[#edf0e9]">
+              {weeklyStats.needsReview.map((item) => <li key={`${item.surah}:${item.ayah}`} className="flex items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="text-sm font-semibold text-[#315c43]">{item.surahName} · الآية {item.ayah}</p>
+                  <p className="mt-1 text-[11px] text-[#849187]">آخر تقييم: {item.date}</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-[#faf0df] px-3 py-1.5 text-xs font-semibold text-[#80632d]">تحتاج مراجعة</span>
+              </li>)}
+            </ul> : <p className="mt-3 rounded-xl bg-[#f5f7f1] p-3 text-xs leading-6 text-[#718477]">لا توجد آيات مسجلة حالياً على أنها تحتاج إلى مراجعة. استمر في جلسات التسميع لتحديث هذا السجل.</p>}
+            {weeklyStats.needsReview.length > 0 && <p className="mt-2 text-[11px] leading-5 text-[#849187]">تظهر هنا حتى 8 آيات، وفق أحدث تقييم محفوظ لكل آية. أعد اختبارها من جلسة التسميع المعتادة.</p>}
+          </div>
+        </section>
 
         {!questionKeys.length && !finished && <section className="rounded-2xl border border-[#e5e9df] bg-white p-5">
           <h2 className="font-bold text-[#315c43]">إعداد جلسة التسميع</h2>
