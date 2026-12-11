@@ -13,6 +13,9 @@ const BOOKMARK_KEY = "sakina.quran.bookmark.v1";
 const GOALS_KEY = "sakina.journey.goals.v1";
 const HISTORY_KEY = "sakina.journey.history.v1";
 const RECOVERY_KEY = "sakina.journey.recovery.v1";
+const READING_LOG_KEY = "sakina.quran.reading-log.v1";
+const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
+const REVIEW_SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
 
 const surahNames = [
   "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس",
@@ -54,6 +57,7 @@ export default function JourneyPage() {
   const [lastRead, setLastRead] = useState<ReadingPosition | null>(null);
   const [bookmark, setBookmark] = useState<ReadingPosition | null>(null);
   const [adhkarDone, setAdhkarDone] = useState(0);
+  const [quranStats, setQuranStats] = useState({ readToday: 0, memorized: 0, dueReviews: 0 });
   const [goals, setGoals] = useState<GoalState>(emptyGoals);
   const [dateLabel, setDateLabel] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -63,6 +67,18 @@ export default function JourneyPage() {
   useEffect(() => {
     setLastRead(readPosition(LAST_READ_KEY));
     setBookmark(readPosition(BOOKMARK_KEY));
+    try {
+      const todayKey = new Date().toLocaleDateString("en-CA");
+      const readingLog = JSON.parse(localStorage.getItem(READING_LOG_KEY) || "{}");
+      const memorization = JSON.parse(localStorage.getItem(MEMORIZATION_KEY) || "{}");
+      const reviewSchedule = JSON.parse(localStorage.getItem(REVIEW_SCHEDULE_KEY) || "{}");
+      const todayReads = Array.isArray(readingLog?.[todayKey]) ? readingLog[todayKey] : [];
+      const memorized = Object.values(memorization && typeof memorization === "object" ? memorization : {}).filter((status) => status === "memorized").length;
+      const dueReviews = Object.values(reviewSchedule && typeof reviewSchedule === "object" ? reviewSchedule : {}).filter((item: any) => item && typeof item.dueDate === "string" && item.dueDate <= todayKey).length;
+      setQuranStats({ readToday: new Set(todayReads).size, memorized, dueReviews });
+    } catch {
+      setQuranStats({ readToday: 0, memorized: 0, dueReviews: 0 });
+    }
     try {
       const today = new Date();
       const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -213,6 +229,29 @@ export default function JourneyPage() {
           <p className="mt-2 font-bold text-[#315c43]">موضوعات شرعية موثقة</p>
           <p className="mt-2 text-xs text-[#9a762f]">تابع التعلّم ←</p>
         </Link>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-[#e1e9df] bg-white p-5">
+        <div className="mb-4">
+          <h2 className="font-bold text-[#315c43]">مؤشرات القرآن</h2>
+          <p className="mt-1 text-xs leading-6 text-[#849187]">نفصل القراءة التي سجّلتها عن الحفظ والمراجعة، حتى لا تختلط أنواع التقدم.</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-[#f2f6ef] p-3 text-center">
+            <p className="text-2xl font-bold tabular-nums text-[#315c43]">{quranStats.readToday}</p>
+            <p className="mt-1 text-[11px] text-[#718176]">آيات قرأتها اليوم</p>
+          </div>
+          <div className="rounded-xl bg-[#f7f5ed] p-3 text-center">
+            <p className="text-2xl font-bold tabular-nums text-[#80632d]">{quranStats.memorized}</p>
+            <p className="mt-1 text-[11px] text-[#718176]">آيات محفوظة</p>
+          </div>
+          <div className="rounded-xl bg-[#f3f4f7] p-3 text-center">
+            <p className="text-2xl font-bold tabular-nums text-[#59677b]">{quranStats.dueReviews}</p>
+            <p className="mt-1 text-[11px] text-[#718176]">مراجعات مستحقة</p>
+          </div>
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-[#849187]">القراءة تُحتسب عند الضغط على «سجّلت قراءة الآية» داخل المصحف. الحفظ والمراجعة يعكسان العلامات المسجلة على هذا الجهاز.</p>
+        <Link href="/quran/review" className="mt-3 inline-flex text-xs font-bold text-[#9a762f]">الانتقال إلى مراجعة القرآن ←</Link>
       </section>
 
       <section className="mt-7">
