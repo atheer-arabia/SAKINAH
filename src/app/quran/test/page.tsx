@@ -158,6 +158,7 @@ export default function QuranSelfTestPage() {
         isDue,
         needsRetry: latestRating.get(key) === "retry",
         overdueDays,
+        dueDate,
         interval: review?.interval ?? 1,
         reviewedAt: review?.reviewedAt ?? "",
       };
@@ -167,6 +168,7 @@ export default function QuranSelfTestPage() {
     return [...pool].sort((a, b) =>
       Number(b.needsRetry) - Number(a.needsRetry) ||
       b.overdueDays - a.overdueDays ||
+      a.dueDate.localeCompare(b.dueDate) ||
       a.interval - b.interval ||
       a.reviewedAt.localeCompare(b.reviewedAt) ||
       a.ayah - b.ayah
@@ -446,7 +448,7 @@ export default function QuranSelfTestPage() {
           </select>
           <div className="mt-4 rounded-xl bg-[#f5f7f1] p-4">
             <p className="text-sm font-bold text-[#315c43]">{currentSurah?.name ?? "السورة المحددة"}</p>
-            <p className="mt-1 text-xs leading-6 text-[#849187]">لديك {candidates.length} آية مسجلة كمحفوظة في هذه السورة. اختر طريقة اختيار الآيات لجلسة من حتى 5 آيات.</p>
+            <p className="mt-1 text-xs leading-6 text-[#849187]">لديك {candidates.length} آية مسجلة كمحفوظة. {smartCandidates.length} آية ضمن قائمة أولوية المراجعة الذكية حالياً.</p>
           </div>
           <fieldset className="mt-4">
             <legend className="mb-2 text-sm font-semibold text-[#315c43]">طريقة اختيار الآيات</legend>
