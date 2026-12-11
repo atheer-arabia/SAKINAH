@@ -57,7 +57,7 @@ const morning: Dhikr[] = [
   },
 ];
 
-const evening: Dhikr[] = morning.map((item) =>
+function localDateKey() {\n  const date = new Date();\n  const year = date.getFullYear();\n  const month = String(date.getMonth() + 1).padStart(2, "0");\n  const day = String(date.getDate()).padStart(2, "0");\n  return `${year}-${month}-${day}`;\n}\n\nconst evening: Dhikr[] = morning.map((item) =>
   item.id === "sayyid"
     ? {
         ...item,
@@ -71,7 +71,7 @@ export default function WorshipPage() {
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [ready, setReady] = useState(false);
   const items = period === "morning" ? morning : evening;
-  const key = `sakina.adhkar.${period}.v1`;
+  const key = `sakina.adhkar.${period}.v1`;\n  const [today] = useState(localDateKey);\n  const dailyKey = `${key}.daily`;
 
   useEffect(() => {
     try {
@@ -81,16 +81,16 @@ export default function WorshipPage() {
       setProgress({});
     }
     setReady(true);
-  }, [key]);
+  }, [dailyKey, today]);
 
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(key, JSON.stringify(progress));
+      localStorage.setItem(dailyKey, JSON.stringify({ date: today, counts: progress }));\n      localStorage.setItem(key, JSON.stringify(progress));
     } catch {
       // Progress remains available in the current session if storage is unavailable.
     }
-  }, [key, progress, ready]);
+  }, [dailyKey, key, progress, ready, today]);
 
   const completed = useMemo(
     () => items.filter((item) => (progress[item.id] ?? 0) >= item.count).length,
@@ -115,7 +115,7 @@ export default function WorshipPage() {
         <p className="mb-2 text-sm font-medium text-[#8b9b70]">سَكِينَة · رفيق المسلم اليومي</p>
         <h1 className="text-3xl font-bold tracking-tight">الأذكار اليومية</h1>
         <p className="mt-2 text-sm leading-7 text-[#718176]">
-          أذكار الصباح والمساء مع عدّاد بسيط يحفظ تقدمك على هذا الجهاز.
+          أذكار الصباح والمساء مع عدّاد يومي يُعاد تلقائياً مع بداية يوم جديد، ويحفظ تقدمك على هذا الجهاز.
         </p>
       </header>
 
@@ -148,7 +148,7 @@ export default function WorshipPage() {
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">إنجاز الورد</p>
-            <p className="mt-1 text-xs text-[#849187]">{completed} من {total} أذكار مكتملة</p>
+            <p className="mt-1 text-xs text-[#849187]">{completed} من {total} أذكار مكتملة · {today}</p>
           </div>
           <span className="text-lg font-bold tabular-nums text-[#52765a]">{Math.round((completed / total) * 100)}%</span>
         </div>
@@ -188,7 +188,7 @@ export default function WorshipPage() {
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs leading-6 text-[#849187]">يُحفظ التقدم محلياً على جهازك، ولا يحتاج إلى إنشاء حساب.</p>
         <button type="button" onClick={reset} className="rounded-xl border border-[#dce5d9] px-4 py-2 text-sm font-semibold text-[#617568] hover:bg-[#f4f7f2]">
-          تصفير العدّاد
+          إعادة ضبط ورد اليوم
         </button>
       </div>
     </main>
