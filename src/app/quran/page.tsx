@@ -51,6 +51,8 @@ export default function QuranPage() {
         const parsed = JSON.parse(last);
         if (Number.isInteger(parsed.surah) && parsed.surah >= 1 && parsed.surah <= 114) setSelected(parsed.surah);
       }
+      const requestedSurah = Number(new URLSearchParams(window.location.search).get("surah"));
+      if (Number.isInteger(requestedSurah) && requestedSurah >= 1 && requestedSurah <= 114) setSelected(requestedSurah);
     } catch { /* تجاهل بيانات التخزين غير الصالحة */ }
 
     fetch(`${API}/surah`)
