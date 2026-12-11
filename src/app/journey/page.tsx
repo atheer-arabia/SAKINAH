@@ -70,6 +70,7 @@ export default function JourneyPage() {
   const [loaded, setLoaded] = useState(false);
   const [history, setHistory] = useState<DayRecord[]>([]);
   const [recovery, setRecovery] = useState<RecoveryState>({});
+  const [selectedActivityDate, setSelectedActivityDate] = useState("");
 
   useEffect(() => {
     setLastRead(readPosition(LAST_READ_KEY));
@@ -174,6 +175,10 @@ export default function JourneyPage() {
       return { key, day: day.getDate(), month: day.getMonth(), readCount, goalCount, adhkar, adhkarPeriods, reviews, recorded };
     });
   }, [history, readingHistory, adhkarHistory, reviewHistory]);
+  const selectedActivity = monthlyActivity.find((day) => day.key === selectedActivityDate) || null;
+  const selectedActivityLabel = selectedActivity
+    ? new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedActivity.key}T12:00:00`))
+    : "";
   const activeDays = lastSevenDays.filter((day) => day.recorded && day.count > 0).length;
   const trackedDays = lastSevenDays.filter((day) => day.recorded).length;
   const weeklyCompleted = lastSevenDays.reduce((sum, day) => sum + day.count, 0);
@@ -253,7 +258,15 @@ export default function JourneyPage() {
         </div>
         <div className="mt-5 grid grid-cols-10 gap-x-2 gap-y-3">
           {monthlyActivity.map((day) => (
-            <div key={day.key} className="text-center" title={`${day.key}: ${day.goalCount} أهداف، ${day.readCount} آيات، ${day.adhkarPeriods} فترات أذكار، ${day.reviews} مراجعات`}>
+            <button
+              key={day.key}
+              type="button"
+              onClick={() => setSelectedActivityDate(day.key)}
+              aria-label={`تفاصيل نشاط ${day.key}`}
+              aria-pressed={selectedActivityDate === day.key}
+              title={`${day.key}: ${day.goalCount} أهداف، ${day.readCount} آيات، ${day.adhkarPeriods} فترات أذكار، ${day.reviews} مراجعات`}
+              className={`rounded-lg p-0.5 text-center outline-none transition focus-visible:ring-2 focus-visible:ring-[#315c43] ${selectedActivityDate === day.key ? "bg-[#e9eee5] ring-1 ring-[#315c43]" : "hover:bg-[#f4f6f1]"}`}
+            >
               <div className={`mx-auto flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-lg ${day.recorded ? "bg-[#f7f8f4]" : "border border-dashed border-[#dce5d9]"}`}>
                 <div className="flex items-center justify-center gap-1">
                   <span aria-label="أهداف" className={`h-1.5 w-1.5 rounded-full ${day.goalCount > 0 ? "bg-[#315c43]" : "bg-[#dce5d9]"}`} />
@@ -265,9 +278,27 @@ export default function JourneyPage() {
                 </div>
               </div>
               <p className="mt-1 text-[9px] text-[#9aa69b]">{day.day}</p>
-            </div>
+            </button>
           ))}
         </div>
+        {selectedActivity && (
+          <div className="mt-4 rounded-xl border border-[#e1e9df] bg-[#fafbf8] p-4" aria-live="polite">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-[#315c43]">{selectedActivityLabel}</h3>
+              <button type="button" onClick={() => setSelectedActivityDate("")} className="text-xs text-[#849187] underline">إغلاق</button>
+            </div>
+            {selectedActivity.recorded ? (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div><p className="text-lg font-bold tabular-nums text-[#315c43]">{selectedActivity.goalCount}</p><p className="text-[11px] text-[#849187]">أهداف مكتملة</p></div>
+                <div><p className="text-lg font-bold tabular-nums text-[#b18a3d]">{selectedActivity.readCount}</p><p className="text-[11px] text-[#849187]">آيات قراءة مسجلة</p></div>
+                <div><p className="text-lg font-bold tabular-nums text-[#6486a5]">{selectedActivity.adhkarPeriods}</p><p className="text-[11px] text-[#849187]">فترات أذكار مكتملة</p></div>
+                <div><p className="text-lg font-bold tabular-nums text-[#9b75a8]">{selectedActivity.reviews}</p><p className="text-[11px] text-[#849187]">مراجعات مسجلة</p></div>
+              </div>
+            ) : (
+              <p className="mt-2 text-xs leading-6 text-[#849187]">لا توجد أنشطة مسجلة لهذا اليوم في السجلات المتاحة. هذا لا يعني أن اليوم كان بلا عبادة أو إنجاز.</p>
+            )}
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[10px] text-[#849187]">
           <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#315c43]" />الأهداف</span>
           <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#b18a3d]" />قراءة القرآن</span>
