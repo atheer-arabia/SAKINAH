@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { computeFollowUp, retryKeysFrom, sanitizeTestHistory, topProgressSurahs, type TestResult } from "../../../lib/progress-stats";
 
 type Surah = { number: number; name: string; englishName: string; numberOfAyahs: number; revelationType: string };
@@ -18,40 +18,80 @@ const TEST_HISTORY_KEY = "sakina.quran.self-test-history.v1";
 function localDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-function readObject<T>(key: string): T {
+const DEFAULT_DAILY_TARGET = 5;
+// حدث داخلي يُطلق بعد كل كتابة من هذه الصفحة، لأن حدث "storage" لا يصل للتبويب نفسه.
+const LOCAL_CHANGE_EVENT = "sakina:local-storage-change";
+
+function subscribeToStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(LOCAL_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(LOCAL_CHANGE_EVENT, onChange);
+  };
+}
+
+// يعيد النص الخام (primitive) لتبقى قيمة snapshot ثابتة بين الاستدعاءات.
+function readRawValue(key: string): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    const value = localStorage.getItem(key);
-    if (!value) return {} as T;
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {} as T;
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function useStoredRaw(key: string): string | null {
+  return useSyncExternalStore(subscribeToStorage, () => readRawValue(key), () => null);
+}
+
+function parseObject<T>(raw: string | null): T {
+  if (!raw) return {} as T;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as T) : ({} as T);
   } catch {
     return {} as T;
   }
 }
 
+function parseTestHistory(raw: string | null): TestResult[] {
+  if (!raw) return [];
+  try {
+    return sanitizeTestHistory(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+function parseDailyTarget(raw: string | null): number {
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 1 && value <= 50 ? value : DEFAULT_DAILY_TARGET;
+}
+
 export default function QuranProgressPage() {
   const [surahs, setSurahs] = useState<Surah[]>([]);
-  const [memorization, setMemorization] = useState<Record<string, "memorized" | "review">>({});
-  const [schedule, setSchedule] = useState<Record<string, ReviewItem>>({});
-  const [history, setHistory] = useState<TestResult[]>([]);
-  const [dailyTarget, setDailyTarget] = useState(5);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<"all" | "started" | "completed">("all");
-  const [reviewHistory, setReviewHistory] = useState<Record<string, number>>({});
-  const [reviewDetails, setReviewDetails] = useState<Record<string, string[]>>({});
+
+  // البيانات المحفوظة تُقرأ عبر useSyncExternalStore (لا setState داخل useEffect).
+  // نشتق القيم المحللة من النص الخام بـuseMemo، فتبقى المراجع ثابتة ما دام النص لم يتغير.
+  const memorizationRaw = useStoredRaw(MEMORIZATION_KEY);
+  const scheduleRaw = useStoredRaw(SCHEDULE_KEY);
+  const reviewHistoryRaw = useStoredRaw(REVIEW_HISTORY_KEY);
+  const reviewDetailsRaw = useStoredRaw(REVIEW_DETAILS_KEY);
+  const historyRaw = useStoredRaw(TEST_HISTORY_KEY);
+  const dailyTargetRaw = useStoredRaw(DAILY_TARGET_KEY);
+
+  const memorization = useMemo(() => parseObject<Record<string, "memorized" | "review">>(memorizationRaw), [memorizationRaw]);
+  const schedule = useMemo(() => parseObject<Record<string, ReviewItem>>(scheduleRaw), [scheduleRaw]);
+  const reviewHistory = useMemo(() => parseObject<Record<string, number>>(reviewHistoryRaw), [reviewHistoryRaw]);
+  const reviewDetails = useMemo(() => parseObject<Record<string, string[]>>(reviewDetailsRaw), [reviewDetailsRaw]);
+  const history = useMemo(() => parseTestHistory(historyRaw), [historyRaw]);
+  const dailyTarget = useMemo(() => parseDailyTarget(dailyTargetRaw), [dailyTargetRaw]);
 
   useEffect(() => {
-    setMemorization(readObject<Record<string, "memorized" | "review">>(MEMORIZATION_KEY));
-    setSchedule(readObject<Record<string, ReviewItem>>(SCHEDULE_KEY));
-    setReviewHistory(readObject<Record<string, number>>(REVIEW_HISTORY_KEY));
-    setReviewDetails(readObject<Record<string, string[]>>(REVIEW_DETAILS_KEY));
-    try {
-      const rawHistory = localStorage.getItem(TEST_HISTORY_KEY);
-      setHistory(sanitizeTestHistory(rawHistory ? JSON.parse(rawHistory) : []));
-    } catch { /* تجاهل سجل التسميع التالف */ }
-    const savedTarget = Number(localStorage.getItem(DAILY_TARGET_KEY));
-    if (Number.isInteger(savedTarget) && savedTarget >= 1 && savedTarget <= 50) setDailyTarget(savedTarget);
     fetch(`${API}/surah`)
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((result) => setSurahs(result.data as Surah[]))
@@ -103,8 +143,12 @@ export default function QuranProgressPage() {
 
   function changeTarget(value: number) {
     const safe = Math.min(50, Math.max(1, Math.floor(value) || 1));
-    setDailyTarget(safe);
-    localStorage.setItem(DAILY_TARGET_KEY, String(safe));
+    try {
+      window.localStorage.setItem(DAILY_TARGET_KEY, String(safe));
+    } catch {
+      // تعذّر الحفظ (مساحة التخزين أو وضع خاص): نُبقي القيمة السابقة ظاهرة بدل إظهار قيمة غير محفوظة.
+    }
+    window.dispatchEvent(new Event(LOCAL_CHANGE_EVENT));
   }
 
   return (
