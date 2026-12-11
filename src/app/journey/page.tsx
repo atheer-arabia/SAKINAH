@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 type ReadingPosition = { surah: number; ayah: number };
 type GoalState = { quran: boolean; adhkar: boolean; learning: boolean; prayer: boolean };
 type DayRecord = { date: string; goals: GoalState };
+type ReadingHistory = Record<string, number>;
 type RecoveryState = Record<string, boolean>;
 
 const LAST_READ_KEY = "sakina.quran.lastread.v1";
@@ -58,6 +59,7 @@ export default function JourneyPage() {
   const [bookmark, setBookmark] = useState<ReadingPosition | null>(null);
   const [adhkarDone, setAdhkarDone] = useState(0);
   const [quranStats, setQuranStats] = useState({ readToday: 0, memorized: 0, dueReviews: 0 });
+  const [readingHistory, setReadingHistory] = useState<ReadingHistory>({});
   const [goals, setGoals] = useState<GoalState>(emptyGoals);
   const [dateLabel, setDateLabel] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -70,6 +72,9 @@ export default function JourneyPage() {
     try {
       const todayKey = new Date().toLocaleDateString("en-CA");
       const readingLog = JSON.parse(localStorage.getItem(READING_LOG_KEY) || "{}");
+      const safeReadingLog = readingLog && typeof readingLog === "object" && !Array.isArray(readingLog) ? readingLog : {};
+      const readingCounts = Object.fromEntries(Object.entries(safeReadingLog).map(([date, keys]) => [date, Array.isArray(keys) ? new Set(keys).size : 0]));
+      setReadingHistory(readingCounts);
       const memorization = JSON.parse(localStorage.getItem(MEMORIZATION_KEY) || "{}");
       const reviewSchedule = JSON.parse(localStorage.getItem(REVIEW_SCHEDULE_KEY) || "{}");
       const todayReads = Array.isArray(readingLog?.[todayKey]) ? readingLog[todayKey] : [];
@@ -139,6 +144,19 @@ export default function JourneyPage() {
       return { key, label: new Intl.DateTimeFormat("ar", { weekday: "short" }).format(day), count, recorded: Boolean(record) };
     });
   }, [history]);
+  const monthlyActivity = useMemo(() => {
+    const records = new Map(history.map((item) => [item.date, item]));
+    return Array.from({ length: 30 }, (_, index) => {
+      const day = new Date();
+      day.setDate(day.getDate() - (29 - index));
+      const key = day.toLocaleDateString("en-CA");
+      const record = records.get(key);
+      const readCount = readingHistory[key] || 0;
+      const recorded = Boolean(record) || readCount > 0;
+      const goalCount = record ? goalItems.filter((goal) => record.goals[goal.key]).length : 0;
+      return { key, day: day.getDate(), month: day.getMonth(), readCount, goalCount, recorded };
+    });
+  }, [history, readingHistory]);
   const activeDays = lastSevenDays.filter((day) => day.recorded && day.count > 0).length;
   const trackedDays = lastSevenDays.filter((day) => day.recorded).length;
   const weeklyCompleted = lastSevenDays.reduce((sum, day) => sum + day.count, 0);
@@ -206,6 +224,40 @@ export default function JourneyPage() {
           ))}
         </div>
         <p className="mt-4 text-xs leading-6 text-[#718176]">أنجزت {weeklyCompleted} من {trackedDays * goalItems.length} علامات أهداف في الأيام المسجّلة. {trackedDays === 0 ? "ابدأ بتسجيل أهدافك لتظهر بيانات الأسبوع." : "الأيام التي لم تُفتح فيها صفحة رحلتي تظهر كغير مسجّلة، لا كأيام فشل."}</p>
+      </section>
+
+      <section className="mt-5 rounded-2xl border border-[#e1e9df] bg-white p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-[#315c43]">سجل الثلاثين يوماً</h2>
+            <p className="mt-1 text-xs text-[#849187]">ملخص الأيام التي سُجّل فيها نشاط، دون افتراض شيء عن الأيام الأخرى.</p>
+          </div>
+          <p className="text-xs text-[#718176]"><span className="font-bold text-[#315c43]">{monthlyActivity.filter((day) => day.recorded).length}</span> يوم مسجّل</p>
+        </div>
+        <div className="mt-5 grid grid-cols-10 gap-x-2 gap-y-3">
+          {monthlyActivity.map((day) => (
+            <div key={day.key} className="text-center" title={day.key}>
+              <div className={`mx-auto flex aspect-square w-full items-center justify-center rounded-lg text-[10px] font-bold tabular-nums ${!day.recorded ? "border border-dashed border-[#dce5d9] text-[#b2bcb1]" : day.goalCount > 0 || day.readCount > 0 ? "bg-[#315c43] text-white" : "bg-[#f1f4ed] text-[#879487]"}`}>
+                {day.recorded ? day.goalCount + day.readCount : "·"}
+              </div>
+              <p className="mt-1 text-[9px] text-[#9aa69b]">{day.day}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[10px] text-[#849187]">
+          <span>الرقم = أهداف مكتملة + آيات مقروءة</span>
+          <span>· = لا يوجد سجل</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#edf0e9] pt-4">
+          <div>
+            <p className="text-xl font-bold tabular-nums text-[#315c43]">{monthlyActivity.reduce((sum, day) => sum + day.readCount, 0)}</p>
+            <p className="text-[11px] text-[#849187]">آيات موثّقة القراءة خلال 30 يوماً</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold tabular-nums text-[#315c43]">{monthlyActivity.reduce((sum, day) => sum + day.goalCount, 0)}</p>
+            <p className="text-[11px] text-[#849187]">أهداف مكتملة في السجل خلال 30 يوماً</p>
+          </div>
+        </div>
       </section>
 
       <section className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
