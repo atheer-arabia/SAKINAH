@@ -97,6 +97,7 @@ function nextReviewInterval(interval: number) {
 export default function QuranSelfTestPage() {
   const [surahs, setSurahs] = useState<Surah[]>([]);
   const [selected, setSelected] = useState(1);
+  const [sessionMode, setSessionMode] = useState<"smart" | "random">("smart");
   const [memorization, setMemorization] = useState<Record<string, string>>({});
   const [schedule, setSchedule] = useState<Record<string, ReviewItem>>({});
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
@@ -136,6 +137,41 @@ export default function QuranSelfTestPage() {
     return Array.from({ length: currentSurah.numberOfAyahs }, (_, index) => index + 1)
       .filter((ayah) => memorization[`${selected}:${ayah}`] === "memorized");
   }, [currentSurah, memorization, selected]);
+
+  const smartCandidates = useMemo(() => {
+    const today = localDate(new Date());
+    const latestRating = new Map<string, TestResult["rating"]>();
+    for (const item of history) {
+      const key = `${item.surah}:${item.ayah}`;
+      if (!latestRating.has(key)) latestRating.set(key, item.rating);
+    }
+    const ranked = candidates.map((ayah) => {
+      const key = `${selected}:${ayah}`;
+      const review = schedule[key];
+      const dueDate = review?.dueDate ?? today;
+      const isDue = dueDate <= today;
+      const overdueDays = isDue
+        ? Math.max(0, Math.floor((new Date(`${today}T00:00:00`).getTime() - new Date(`${dueDate}T00:00:00`).getTime()) / 86400000))
+        : 0;
+      return {
+        ayah,
+        isDue,
+        needsRetry: latestRating.get(key) === "retry",
+        overdueDays,
+        interval: review?.interval ?? 1,
+        reviewedAt: review?.reviewedAt ?? "",
+      };
+    });
+    const dueItems = ranked.filter((item) => item.isDue);
+    const pool = dueItems.length ? dueItems : ranked;
+    return [...pool].sort((a, b) =>
+      Number(b.needsRetry) - Number(a.needsRetry) ||
+      b.overdueDays - a.overdueDays ||
+      a.interval - b.interval ||
+      a.reviewedAt.localeCompare(b.reviewedAt) ||
+      a.ayah - b.ayah
+    ).map((item) => item.ayah);
+  }, [candidates, history, schedule, selected]);
 
   const currentAyahNumber = questionKeys[position] ? Number(questionKeys[position].split(":")[1]) : null;
   const currentAyah = ayahs.find((ayah) => ayah.numberInSurah === currentAyahNumber);
@@ -216,9 +252,11 @@ export default function QuranSelfTestPage() {
       if (!response.ok) throw new Error();
       const result = await response.json();
       const loaded = result.data.ayahs as Ayah[];
-      const shuffled = [...candidates].sort(() => Math.random() - 0.5).slice(0, Math.min(5, candidates.length));
+      const selectedAyahs = sessionMode === "smart"
+        ? smartCandidates.slice(0, Math.min(5, smartCandidates.length))
+        : [...candidates].sort(() => Math.random() - 0.5).slice(0, Math.min(5, candidates.length));
       setAyahs(loaded);
-      setQuestionKeys(shuffled.map((ayah) => `${selected}:${ayah}`));
+      setQuestionKeys(selectedAyahs.map((ayah) => `${selected}:${ayah}`));
     } catch {
       setError("تعذر تحميل آيات الاختبار. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
     } finally {
@@ -408,8 +446,21 @@ export default function QuranSelfTestPage() {
           </select>
           <div className="mt-4 rounded-xl bg-[#f5f7f1] p-4">
             <p className="text-sm font-bold text-[#315c43]">{currentSurah?.name ?? "السورة المحددة"}</p>
-            <p className="mt-1 text-xs leading-6 text-[#849187]">لديك {candidates.length} آية مسجلة كمحفوظة في هذه السورة. ستختار الجلسة حتى 5 آيات عشوائياً منها.</p>
+            <p className="mt-1 text-xs leading-6 text-[#849187]">لديك {candidates.length} آية مسجلة كمحفوظة في هذه السورة. اختر طريقة اختيار الآيات لجلسة من حتى 5 آيات.</p>
           </div>
+          <fieldset className="mt-4">
+            <legend className="mb-2 text-sm font-semibold text-[#315c43]">طريقة اختيار الآيات</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${sessionMode === "smart" ? "border-[#719477] bg-[#f1f6ef]" : "border-[#e5e9df]"}`}>
+                <input type="radio" name="session-mode" value="smart" checked={sessionMode === "smart"} onChange={() => setSessionMode("smart")} className="mt-1 accent-[#315c43]" />
+                <span><span className="block text-sm font-bold text-[#315c43]">مراجعة ذكية</span><span className="mt-1 block text-xs leading-5 text-[#849187]">تبدأ بالآيات المستحقة والمتأخرة والتي احتاجت مراجعة سابقاً.</span></span>
+              </label>
+              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${sessionMode === "random" ? "border-[#719477] bg-[#f1f6ef]" : "border-[#e5e9df]"}`}>
+                <input type="radio" name="session-mode" value="random" checked={sessionMode === "random"} onChange={() => setSessionMode("random")} className="mt-1 accent-[#315c43]" />
+                <span><span className="block text-sm font-bold text-[#315c43]">اختيار عشوائي</span><span className="mt-1 block text-xs leading-5 text-[#849187]">اختبر آيات مختلفة من كامل محفوظك في السورة.</span></span>
+              </label>
+            </div>
+          </fieldset>
           {loading && <p className="mt-3 text-xs text-[#849187]">جارٍ تحميل فهرس السور...</p>}
           {error && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{error}</p>}
           <button type="button" disabled={loading || loadingAyahs || !candidates.length} onClick={startTest} className="mt-5 w-full rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{loadingAyahs ? "جارٍ إعداد الأسئلة..." : "ابدأ التسميع"}</button>
