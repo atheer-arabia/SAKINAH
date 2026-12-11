@@ -82,13 +82,13 @@ export default function JourneyPage() {
       const readingLog = JSON.parse(localStorage.getItem(READING_LOG_KEY) || "{}");
       const safeReadingLog = readingLog && typeof readingLog === "object" && !Array.isArray(readingLog) ? readingLog : {};
       const validReadingEntries = Object.entries(safeReadingLog).filter(([date, keys]) =>
-        /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Array.isArray(keys)
+        /^\d{4}-\d{2}-\d{2}$/.test(date) && Array.isArray(keys)
       );
       const readingDetails: ReadingDetailHistory = Object.fromEntries(
         validReadingEntries.map(([date, keys]) => [
           date,
           [...new Set((keys as unknown[]).filter((key): key is string =>
-            typeof key === "string" && /^\\d{1,3}:\\d{1,3}$/.test(key)
+            typeof key === "string" && /^\d{1,3}:\d{1,3}$/.test(key)
           ))],
         ])
       );
@@ -103,7 +103,7 @@ export default function JourneyPage() {
       const savedReviewHistory = JSON.parse(localStorage.getItem("sakina.quran.review-history.v1") || "{}");
       const safeReviewHistory = savedReviewHistory && typeof savedReviewHistory === "object" && !Array.isArray(savedReviewHistory) ? savedReviewHistory : {};
       const reviewCounts: ReviewHistory = Object.fromEntries(
-        Object.entries(safeReviewHistory).filter(([date, count]) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Number.isFinite(Number(count))).map(([date, count]) => [date, Number(count)])
+        Object.entries(safeReviewHistory).filter(([date, count]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Number(count))).map(([date, count]) => [date, Number(count)])
       );
       setReviewHistory(reviewCounts);
       const todayReads = Array.isArray(readingLog?.[todayKey]) ? readingLog[todayKey] : [];
