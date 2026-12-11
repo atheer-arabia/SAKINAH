@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 type Surah = { number: number; name: string; numberOfAyahs: number };
 type Ayah = { numberInSurah: number; text: string; audio?: string };
-type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null };
-type TestResult = { date: string; surah: number; ayah: number; rating: "mastered" | "retry" };
+type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null; needsFixation?: boolean; mismatchCount?: number };
+type TestResult = { date: string; surah: number; ayah: number; rating: "mastered" | "retry"; matchedWords?: number; missingWords?: number; extraWords?: number; totalWords?: number };
 type SpeechAlternativeLike = { transcript: string };
 type SpeechResultLike = { 0: SpeechAlternativeLike; isFinal: boolean };
 type SpeechEventLike = { resultIndex: number; results: ArrayLike<SpeechResultLike> };
@@ -271,15 +271,32 @@ export default function QuranSelfTestPage() {
     const key = `${selected}:${currentAyahNumber}`;
     const today = localDate(new Date());
     const previous = schedule[key] ?? { dueDate: today, interval: 1, reviewedAt: null };
+    const comparison = transcript.trim() ? compareRecitation(currentAyah.text, transcript) : null;
+    const mismatchCount = comparison ? comparison.rows.filter((row) => row.status !== "matched").length : 0;
+    const needsFixation = rating === "retry";
     const interval = rating === "mastered" ? nextReviewInterval(previous.interval) : 1;
     const due = new Date();
     due.setDate(due.getDate() + (rating === "mastered" ? interval : 1));
     const nextSchedule = {
       ...schedule,
-      [key]: { dueDate: localDate(due), interval, reviewedAt: today },
+      [key]: {
+        dueDate: localDate(due),
+        interval,
+        reviewedAt: today,
+        needsFixation,
+        mismatchCount: comparison ? mismatchCount : 0,
+      },
     };
     const nextMemorization = { ...memorization, [key]: "memorized" };
-    const result: TestResult = { date: today, surah: selected, ayah: currentAyahNumber, rating };
+    const result: TestResult = {
+      date: today, surah: selected, ayah: currentAyahNumber, rating,
+      ...(comparison ? {
+        matchedWords: comparison.matched,
+        missingWords: comparison.rows.filter((row) => row.status === "missing").length,
+        extraWords: comparison.extra,
+        totalWords: comparison.total,
+      } : {}),
+    };
     const nextHistory = [result, ...history].slice(0, 200);
     setSchedule(nextSchedule);
     setMemorization(nextMemorization);
