@@ -72,6 +72,7 @@ export default function JourneyPage() {
   const [reviewDetailHistory, setReviewDetailHistory] = useState<ReviewDetailHistory>({});
   const [goals, setGoals] = useState<GoalState>(emptyGoals);
   const [dateLabel, setDateLabel] = useState("");
+  const [currentDate, setCurrentDate] = useState<Date | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [history, setHistory] = useState<DayRecord[]>([]);
   const [recovery, setRecovery] = useState<RecoveryState>({});
@@ -154,7 +155,9 @@ export default function JourneyPage() {
         setGoals({ ...emptyGoals, ...saved.goals });
       }
     } catch { /* تجاهل الإعدادات غير الصالحة */ }
-    setDateLabel(new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()));
+    const now = new Date();
+    setCurrentDate(now);
+    setDateLabel(new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now));
     setLoaded(true);
   }, []);
 
@@ -177,20 +180,22 @@ export default function JourneyPage() {
   }, [recovery, loaded]);
 
   const lastSevenDays = useMemo(() => {
+    if (!currentDate) return [];
     const records = new Map(history.map((item) => [item.date, item]));
     return Array.from({ length: 7 }, (_, index) => {
-      const day = new Date();
+      const day = new Date(currentDate);
       day.setDate(day.getDate() - (6 - index));
       const key = day.toLocaleDateString("en-CA");
       const record = records.get(key);
       const count = record ? goalItems.filter((goal) => record.goals[goal.key]).length : 0;
       return { key, label: new Intl.DateTimeFormat("ar", { weekday: "short" }).format(day), count, recorded: Boolean(record) };
     });
-  }, [history]);
+  }, [history, currentDate]);
   const monthlyActivity = useMemo(() => {
+    if (!currentDate) return [];
     const records = new Map(history.map((item) => [item.date, item]));
     return Array.from({ length: 30 }, (_, index) => {
-      const day = new Date();
+      const day = new Date(currentDate);
       day.setDate(day.getDate() - (29 - index));
       const key = day.toLocaleDateString("en-CA");
       const record = records.get(key);
@@ -211,7 +216,7 @@ export default function JourneyPage() {
         adhkar, adhkarMorning, adhkarEvening, adhkarPeriods, reviews, reviewKeys, recorded,
       };
     });
-  }, [history, readingHistory, readingDetailHistory, adhkarHistory, reviewHistory, reviewDetailHistory]);
+  }, [history, readingHistory, readingDetailHistory, adhkarHistory, reviewHistory, reviewDetailHistory, currentDate]);
   const selectedActivity = monthlyActivity.find((day) => day.key === selectedActivityDate) || null;
   const selectedActivityLabel = selectedActivity
     ? new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedActivity.key}T12:00:00`))
@@ -219,9 +224,9 @@ export default function JourneyPage() {
   const activeDays = lastSevenDays.filter((day) => day.recorded && day.count > 0).length;
   const trackedDays = lastSevenDays.filter((day) => day.recorded).length;
   const weeklyCompleted = lastSevenDays.reduce((sum, day) => sum + day.count, 0);
-  const previousDay = new Date();
-  previousDay.setDate(previousDay.getDate() - 1);
-  const previousKey = previousDay.toLocaleDateString("en-CA");
+  const previousDay = currentDate ? new Date(currentDate) : null;
+  previousDay?.setDate(previousDay.getDate() - 1);
+  const previousKey = previousDay?.toLocaleDateString("en-CA") || "";
   const previousRecord = history.find((item) => item.date === previousKey);
   const missedYesterday = previousRecord
     ? goalItems.filter((item) => !previousRecord.goals[item.key])
