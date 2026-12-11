@@ -84,6 +84,7 @@ export default function Home() {
             </select>
             <p className="mt-3 text-xs">المذهب المحدد: {madhhabNames[madhhab]}</p>
             <p className="mt-2 text-xs opacity-70">تُحفظ تفضيلاتك على هذا الجهاز دون الحاجة إلى حساب.</p>
+            <Link href="/backup" className="mt-4 flex items-center justify-between rounded-xl border border-[#dfe6dc] bg-[#f7f9f4] px-4 py-3 text-sm font-semibold text-[#315c43]">النسخ الاحتياطي والاستعادة <span>←</span></Link>
           </section>
         )}
 
