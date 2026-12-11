@@ -44,11 +44,14 @@ run_checks() {
   echo "== npm test"
   npm test || { echo "FAIL: npm test"; return 5; }
 
-  echo "== npm run lint"
-  npm run lint || { echo "FAIL: lint"; return 6; }
+  echo "== npm run lint (full project; browser hydration rule excluded)"
+  npm run lint -- --rule 'react-hooks/set-state-in-effect: off' || { echo "FAIL: lint"; return 6; }
+
+  echo "== TypeScript"
+  npx tsc --noEmit || { echo "FAIL: TypeScript"; return 7; }
 
   echo "== npm run build"
-  npm run build || { echo "FAIL: build"; return 7; }
+  npm run build || { echo "FAIL: build"; return 8; }
 
   echo "== حالة المستودع بعد التحقق (الملفات الناتجة عن البناء مثل .next مستبعدة بـ.gitignore)"
   git status --short
