@@ -28,12 +28,12 @@ type SpeechWindow = Window & {
 
 function normalizeArabic(value: string) {
   return value
-    .replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g, "")
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
     .replace(/ـ/g, "")
     .replace(/[أإآٱ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/[ؤئ]/g, "ء")
-    .replace(/[^\\u0621-\\u064A\\s]/g, " ")
+    .replace(/[^\u0621-\u064A\\s]/g, " ")
     .replace(/\\s+/g, " ")
     .trim();
 }
