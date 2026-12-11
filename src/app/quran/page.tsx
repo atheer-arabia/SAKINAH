@@ -174,6 +174,7 @@ export default function QuranPage() {
           {bookmark && <button onClick={() => setSelected(bookmark.surah)} className="mt-5 rounded-full bg-[#e8d49b] px-4 py-2 text-sm font-bold text-[#234b37]">متابعة من {surahs.find((s) => s.number === bookmark.surah)?.name ?? `السورة ${bookmark.surah}`} · الآية {bookmark.ayah}</button>}
           <Link href="/quran/review" className="mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">مراجعة الحفظ · جدول المراجعات</Link>
           <Link href="/quran/progress" className="mr-2 mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">إنجاز الحفظ · الخطة اليومية</Link>
+          <Link href="/quran/test" className="mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">التسميع الذاتي · اختبر حفظك</Link>
         </header>
 
         <section className="mb-5 rounded-2xl border border-[#e5e9df] bg-white p-4">
