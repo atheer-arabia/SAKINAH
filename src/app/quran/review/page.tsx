@@ -57,8 +57,8 @@ export default function QuranReviewPage() {
     .sort((a, b) => a.item.dueDate.localeCompare(b.item.dueDate) || a.surah - b.surah || a.ayah - b.ayah), [schedule]);
 
   const today = localDate(new Date());
-  const dueEntries = entries.filter((entry) => entry.item.dueDate <= today && memorization[entry.key] === "memorized");
-  const upcoming = entries.filter((entry) => entry.item.dueDate > today && memorization[entry.key] === "memorized");
+  const dueEntries = useMemo(() => entries.filter((entry) => entry.item.dueDate <= today && memorization[entry.key] === "memorized"), [entries, memorization, today]);
+  const upcoming = useMemo(() => entries.filter((entry) => entry.item.dueDate > today && memorization[entry.key] === "memorized"), [entries, memorization, today]);
   const dueBySurah = useMemo(() => {
     const grouped = new Map<number, ReviewEntry[]>();
     for (const entry of dueEntries) grouped.set(entry.surah, [...(grouped.get(entry.surah) ?? []), entry]);
