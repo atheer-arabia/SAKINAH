@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 type Surah = { number: number; name: string; englishName: string; numberOfAyahs: number; revelationType: string };
 type Ayah = { number: number; numberInSurah: number; text: string; audio?: string };
 type SurahResponse = { data: { ayahs: Ayah[] } };
+type TafsirResponse = { data: { ayahs: { numberInSurah: number; text: string }[] } };
 
 const API = "https://api.alquran.cloud/v1";
 const BOOKMARK_KEY = "sakina.quran.bookmark.v1";
@@ -19,7 +20,7 @@ export default function QuranPage() {
   const [loadingAyahs, setLoadingAyahs] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [bookmark, setBookmark] = useState<{ surah: number; ayah: number } | null>(null);
+  const [bookmark, setBookmark] = useState<{ surah: number; ayah: number } | null>(null);\n  const [tafsir, setTafsir] = useState<Record<number, string>>({});\n  const [showTafsir, setShowTafsir] = useState(false);\n  const [loadingTafsir, setLoadingTafsir] = useState(false);\n  const [tafsirError, setTafsirError] = useState("");
 
   useEffect(() => {
     try {
@@ -63,6 +64,31 @@ export default function QuranPage() {
     return surahs.filter((surah) => surah.name.includes(value) || surah.englishName.toLowerCase().includes(value) || String(surah.number) === value);
   }, [search, surahs]);
 
+  async function loadTafsir() {
+    if (showTafsir) {
+      setShowTafsir(false);
+      return;
+    }
+    if (Object.keys(tafsir).length > 0) {
+      setShowTafsir(true);
+      return;
+    }
+    setLoadingTafsir(true);
+    setTafsirError("");
+    try {
+      const response = await fetch(`${API}/surah/${selected}/ar.muyassar`);
+      if (!response.ok) throw new Error("tafsir");
+      const result: TafsirResponse = await response.json();
+      const entries = Object.fromEntries(result.data.ayahs.map((ayah) => [ayah.numberInSurah, ayah.text]));
+      setTafsir(entries);
+      setShowTafsir(true);
+    } catch {
+      setTafsirError("تعذر تحميل التفسير الميسر حالياً. يمكنك المحاولة لاحقاً.");
+    } finally {
+      setLoadingTafsir(false);
+    }
+  }
+
   function saveBookmark(ayah: number) {
     const value = { surah: selected, ayah };
     setBookmark(value);
@@ -97,9 +123,9 @@ export default function QuranPage() {
 
         {!loadingAyahs && ayahs.length > 0 && <section className="rounded-3xl border border-[#e5e9df] bg-white p-4 shadow-sm sm:p-6">
           {selected !== 1 && selected !== 9 && <div className="mb-5 text-center text-xl leading-loose text-[#9a7a3b]">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>}
-          <div className="space-y-5">{ayahs.map((ayah) => <article key={ayah.number} id={`ayah-${ayah.numberInSurah}`} className="border-b border-[#edf0e9] pb-5 last:border-0">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f5f7f1] p-3"><div><p className="text-sm font-bold text-[#315c43]">التفسير الميسر</p><p className="mt-1 text-xs text-[#849187]">شرح موجز لمعاني الآيات من مصدر التفسير الميسر.</p></div><button type="button" onClick={loadTafsir} disabled={loadingTafsir} className="rounded-full bg-[#175c40] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loadingTafsir ? "جارٍ تحميل التفسير..." : showTafsir ? "إخفاء التفسير" : "عرض التفسير"}</button></div>\n          {tafsirError && <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{tafsirError}</p>}\n          <div className="space-y-5">{ayahs.map((ayah) => <article key={ayah.number} id={`ayah-${ayah.numberInSurah}`} className="border-b border-[#edf0e9] pb-5 last:border-0">
             <p className="text-right text-[25px] leading-[2.2] text-[#243d30]" lang="ar">{ayah.text} <span className="mx-1 inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-[#d9c99c] px-2 align-middle text-xs text-[#92763d]">{ayah.numberInSurah}</span></p>
-            <div className="mt-3 flex flex-wrap items-center gap-2"><button onClick={() => saveBookmark(ayah.numberInSurah)} className={`rounded-full px-3 py-2 text-xs ${bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "bg-[#e9dfc2] text-[#715827]" : "bg-[#edf3ed] text-[#416c51]"}`}>{bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "★ محفوظة" : "☆ حفظ علامة"}</button>{ayah.audio && <audio controls preload="none" className="h-9 max-w-full" src={ayah.audio} aria-label={`تلاوة الآية ${ayah.numberInSurah}`} />}</div>
+            {showTafsir && <div className="mt-3 rounded-xl border-r-2 border-[#c6ad70] bg-[#faf8f1] p-3"><p className="mb-1 text-xs font-bold text-[#8b7138]">التفسير الميسر</p><p className="text-sm leading-7 text-[#58675b]">{tafsir[ayah.numberInSurah] || "لا يتوفر تفسير لهذه الآية في المصدر."}</p></div>}\n            <div className="mt-3 flex flex-wrap items-center gap-2"><button onClick={() => saveBookmark(ayah.numberInSurah)} className={`rounded-full px-3 py-2 text-xs ${bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "bg-[#e9dfc2] text-[#715827]" : "bg-[#edf3ed] text-[#416c51]"}`}>{bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "★ محفوظة" : "☆ حفظ علامة"}</button>{ayah.audio && <audio controls preload="none" className="h-9 max-w-full" src={ayah.audio} aria-label={`تلاوة الآية ${ayah.numberInSurah}`} />}</div>
           </article>)}</div>
           <div className="mt-6 flex items-center justify-between gap-3"><button disabled={selected <= 1} onClick={() => { setSelected((value) => value - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full border border-[#dfe6dc] px-4 py-2 text-sm disabled:opacity-40">السورة السابقة</button><span className="text-xs text-[#87958a]">{selected} / 114</span><button disabled={selected >= 114} onClick={() => { setSelected((value) => value + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-[#175c40] px-4 py-2 text-sm text-white disabled:opacity-40">السورة التالية</button></div>
         </section>}
