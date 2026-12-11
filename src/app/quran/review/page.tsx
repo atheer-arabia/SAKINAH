@@ -9,6 +9,7 @@ type ReviewItem = { dueDate: string; interval: number; reviewedAt: string | null
 type ReviewEntry = { key: string; surah: number; ayah: number; item: ReviewItem };
 const API = "https://api.alquran.cloud/v1";
 const SCHEDULE_KEY = "sakina.quran.review-schedule.v1";
+const REVIEW_HISTORY_KEY = "sakina.quran.review-history.v1";
 const MEMORIZATION_KEY = "sakina.quran.memorization.v1";
 
 function localDate(date: Date) {
@@ -96,6 +97,17 @@ export default function QuranReviewPage() {
     };
     setSchedule(next);
     localStorage.setItem(SCHEDULE_KEY, JSON.stringify(next));
+    try {
+      const savedHistory = safeObject<Record<string, number>>(localStorage.getItem(REVIEW_HISTORY_KEY));
+      const history = { ...savedHistory, [today]: (Number(savedHistory[today]) || 0) + 1 };
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 89);
+      const cutoffKey = localDate(cutoff);
+      for (const date of Object.keys(history)) if (date < cutoffKey) delete history[date];
+      localStorage.setItem(REVIEW_HISTORY_KEY, JSON.stringify(history));
+    } catch {
+      // يبقى تحديث موعد المراجعة محفوظاً حتى إن تعذر تحديث السجل الإحصائي.
+    }
   }
 
   return (
