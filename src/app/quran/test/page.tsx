@@ -110,6 +110,7 @@ export default function QuranSelfTestPage() {
   const [error, setError] = useState("");
   const [finished, setFinished] = useState(false);
   const [history, setHistory] = useState<TestResult[]>([]);
+  const [today, setToday] = useState("");
   const [speechSupported, setSpeechSupported] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<"idle" | "listening" | "ended" | "error">("idle");
   const [speechError, setSpeechError] = useState("");
@@ -117,6 +118,7 @@ export default function QuranSelfTestPage() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
+    setToday(localDate(new Date()));
     setMemorization(readObject<Record<string, string>>(MEMORIZATION_KEY));
     setSchedule(readObject<Record<string, ReviewItem>>(SCHEDULE_KEY));
     try {
@@ -139,7 +141,6 @@ export default function QuranSelfTestPage() {
   }, [currentSurah, memorization, selected]);
 
   const smartCandidates = useMemo(() => {
-    const today = localDate(new Date());
     const latestRating = new Map<string, TestResult["rating"]>();
     for (const item of history) {
       const key = `${item.surah}:${item.ayah}`;
@@ -173,7 +174,7 @@ export default function QuranSelfTestPage() {
       a.reviewedAt.localeCompare(b.reviewedAt) ||
       a.ayah - b.ayah
     ).map((item) => item.ayah);
-  }, [candidates, history, schedule, selected]);
+  }, [candidates, history, schedule, selected, today]);
 
   const currentAyahNumber = questionKeys[position] ? Number(questionKeys[position].split(":")[1]) : null;
   const currentAyah = ayahs.find((ayah) => ayah.numberInSurah === currentAyahNumber);
@@ -330,11 +331,18 @@ export default function QuranSelfTestPage() {
     setError("");
   }
 
-  const todayHistory = history.filter((item) => item.date === localDate(new Date()));
+  const todayHistory = today ? history.filter((item) => item.date === today) : [];
   const todayMastered = todayHistory.filter((item) => item.rating === "mastered").length;
   const weeklyStats = useMemo(() => {
+    if (!today) {
+      return { days: [], recentHistory: history.slice(0, 10).map((item) => ({
+        ...item,
+        surahName: surahs.find((surah) => surah.number === item.surah)?.name ?? `سورة رقم ${item.surah}`,
+      })), total: 0, mastered: 0, retry: 0, needsReview: [], maxDaily: 1 };
+    }
+    const baseDate = new Date(`${today}T12:00:00`);
     const days = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date();
+      const date = new Date(baseDate);
       date.setDate(date.getDate() - (6 - index));
       const key = localDate(date);
       const entries = history.filter((item) => item.date === key);
@@ -373,7 +381,7 @@ export default function QuranSelfTestPage() {
       needsReview,
       maxDaily: Math.max(1, ...days.map((day) => day.total)),
     };
-  }, [history, surahs]);
+  }, [history, surahs, today]);
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#f7f8f3] px-4 py-6 text-[#20392d]">
