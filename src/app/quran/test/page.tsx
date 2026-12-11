@@ -303,8 +303,13 @@ export default function QuranSelfTestPage() {
         ...item,
         surahName: surahs.find((surah) => surah.number === item.surah)?.name ?? `سورة رقم ${item.surah}`,
       }));
+    const recentHistory = history.slice(0, 10).map((item) => ({
+      ...item,
+      surahName: surahs.find((surah) => surah.number === item.surah)?.name ?? `سورة رقم ${item.surah}`,
+    }));
     return {
       days,
+      recentHistory,
       total: days.reduce((sum, day) => sum + day.total, 0),
       mastered: days.reduce((sum, day) => sum + day.mastered, 0),
       retry: days.reduce((sum, day) => sum + day.retry, 0),
@@ -380,6 +385,18 @@ export default function QuranSelfTestPage() {
               </li>)}
             </ul> : <p className="mt-3 rounded-xl bg-[#f5f7f1] p-3 text-xs leading-6 text-[#718477]">لا توجد آيات مسجلة حالياً على أنها تحتاج إلى مراجعة. استمر في جلسات التسميع لتحديث هذا السجل.</p>}
             {weeklyStats.needsReview.length > 0 && <p className="mt-2 text-[11px] leading-5 text-[#849187]">تظهر هنا حتى 8 آيات، وفق أحدث تقييم محفوظ لكل آية. أعد اختبارها من جلسة التسميع المعتادة.</p>}
+          </div>
+          <div className="mt-5 border-t border-[#edf0e9] pt-4">
+            <h3 className="text-sm font-bold text-[#315c43]">آخر محاولاتك</h3>
+            {weeklyStats.recentHistory.length ? <ul className="mt-2 divide-y divide-[#edf0e9]">
+              {weeklyStats.recentHistory.map((item, index) => <li key={`${item.date}:${item.surah}:${item.ayah}:${index}`} className="flex items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="text-sm font-semibold text-[#315c43]">{item.surahName} · الآية {item.ayah}</p>
+                  <p className="mt-1 text-[11px] text-[#849187]">{item.date}</p>
+                </div>
+                <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${item.rating === "mastered" ? "bg-[#eaf0e8] text-[#315c43]" : "bg-[#faf0df] text-[#80632d]"}`}>{item.rating === "mastered" ? "متقن" : "تحتاج مراجعة"}</span>
+              </li>)}
+            </ul> : <p className="mt-3 text-xs text-[#849187]">لم تسجل أي محاولة بعد. ستظهر نتائجك هنا بعد أول جلسة.</p>}
           </div>
         </section>
 
