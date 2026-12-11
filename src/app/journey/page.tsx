@@ -13,6 +13,11 @@ type ReviewHistory = Record<string, number>;
 type ReviewDetailHistory = Record<string, string[]>;
 type RecoveryState = Record<string, boolean>;
 
+function isDueReview(item: unknown, todayKey: string): boolean {
+  if (!item || typeof item !== "object" || !("dueDate" in item)) return false;
+  return typeof item.dueDate === "string" && item.dueDate <= todayKey;
+}
+
 const LAST_READ_KEY = "sakina.quran.lastread.v1";
 const BOOKMARK_KEY = "sakina.quran.bookmark.v1";
 const GOALS_KEY = "sakina.journey.goals.v1";
@@ -123,7 +128,8 @@ export default function JourneyPage() {
       setReviewDetailHistory(reviewDetails);
       const todayReads = Array.isArray(readingLog?.[todayKey]) ? readingLog[todayKey] : [];
       const memorized = Object.values(memorization && typeof memorization === "object" ? memorization : {}).filter((status) => status === "memorized").length;
-      const dueReviews = Object.values(reviewSchedule && typeof reviewSchedule === "object" ? reviewSchedule : {}).filter((item: any) => item && typeof item.dueDate === "string" && item.dueDate <= todayKey).length;
+      const safeReviewSchedule = reviewSchedule && typeof reviewSchedule === "object" && !Array.isArray(reviewSchedule) ? reviewSchedule as Record<string, unknown> : {};
+      const dueReviews = Object.values(safeReviewSchedule).filter((item) => isDueReview(item, todayKey)).length;
       setQuranStats({ readToday: new Set(todayReads).size, memorized, dueReviews });
     } catch {
       setQuranStats({ readToday: 0, memorized: 0, dueReviews: 0 });
