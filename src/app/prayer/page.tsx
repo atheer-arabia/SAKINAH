@@ -97,7 +97,7 @@ export default function PrayerPage() {
       const upcoming = prayerNames
         .filter((prayer) => prayer.key !== "Sunrise")
         .map((prayer) => {
-          const match = times[prayer.key].match(/^(\\d{1,2}):(\\d{2})/);
+          const match = times[prayer.key].match(/^(\d{1,2}):(\d{2})/);
           if (!match) return null;
           const date = new Date(now);
           date.setHours(Number(match[1]), Number(match[2]), 0, 0);
