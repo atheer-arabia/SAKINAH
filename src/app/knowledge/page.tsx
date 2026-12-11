@@ -13,7 +13,10 @@ type Entry = {
   note?: string;
 };
 
-const categories = ["الكل", "القرآن", "الحديث", "الفقه", "السيرة", "الأخلاق"];\nconst madhahib = ["الشافعي", "الحنفي", "المالكي", "الحنبلي"] as const;\ntype Madhhab = (typeof madhahib)[number];\nconst MADHHAB_KEY = "sakina.preferences.madhhab.v1";
+const categories = ["الكل", "القرآن", "الحديث", "الفقه", "السيرة", "الأخلاق"];
+const madhahib = ["الشافعي", "الحنفي", "المالكي", "الحنبلي"] as const;
+type Madhhab = (typeof madhahib)[number];
+const MADHHAB_KEY = "sakina.preferences.madhhab.v1";
 
 const entries: Entry[] = [
   {
@@ -81,7 +84,20 @@ const entries: Entry[] = [
 export default function KnowledgePage() {
   const [category, setCategory] = useState("الكل");
   const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState<string | null>("intentions");\n  const [madhhab, setMadhhab] = useState<Madhhab>("الشافعي");\n\n  useEffect(() => {\n    try {\n      const saved = localStorage.getItem(MADHHAB_KEY);\n      if (saved && madhahib.includes(saved as Madhhab)) setMadhhab(saved as Madhhab);\n    } catch { /* تجاهل تعذر قراءة التفضيل */ }\n  }, []);\n\n  function changeMadhhab(value: Madhhab) {\n    setMadhhab(value);\n    try { localStorage.setItem(MADHHAB_KEY, value); } catch { /* يبقى الاختيار لهذه الجلسة */ }\n  }
+  const [expanded, setExpanded] = useState<string | null>("intentions");
+  const [madhhab, setMadhhab] = useState<Madhhab>("الشافعي");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(MADHHAB_KEY);
+      if (saved && madhahib.includes(saved as Madhhab)) setMadhhab(saved as Madhhab);
+    } catch { /* تجاهل تعذر قراءة التفضيل */ }
+  }, []);
+
+  function changeMadhhab(value: Madhhab) {
+    setMadhhab(value);
+    try { localStorage.setItem(MADHHAB_KEY, value); } catch { /* يبقى الاختيار لهذه الجلسة */ }
+  }
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("ar");
@@ -158,7 +174,8 @@ export default function KnowledgePage() {
       </section>
 
       <section className="mt-7 rounded-2xl border border-[#e4e9df] bg-[#f3f6f0] p-4">
-        <h2 className="font-bold text-[#315c43]">منهج سكينة في نقل العلم</h2>\n        <p className="mt-2 text-xs text-[#718176]">المذهب المفضّل المحفوظ: {madhhab}. سيُستخدم كتفضيل للعرض، لا كبديل عن توثيق الحكم ومصدره.</p>
+        <h2 className="font-bold text-[#315c43]">منهج سكينة في نقل العلم</h2>
+        <p className="mt-2 text-xs text-[#718176]">المذهب المفضّل المحفوظ: {madhhab}. سيُستخدم كتفضيل للعرض، لا كبديل عن توثيق الحكم ومصدره.</p>
         <ul className="mt-2 list-inside list-disc space-y-2 text-xs leading-6 text-[#718176]">
           <li>ذكر المصدر قدر الإمكان، وعدم نسبة حديث أو قول بلا توثيق.</li>
           <li>تمييز المسائل المتفق عليها عن المسائل التي وقع فيها خلاف معتبر.</li>
