@@ -7,6 +7,7 @@ type ReadingPosition = { surah: number; ayah: number };
 type GoalState = { quran: boolean; adhkar: boolean; learning: boolean; prayer: boolean };
 type DayRecord = { date: string; goals: GoalState };
 type ReadingHistory = Record<string, number>;
+type ReadingDetailHistory = Record<string, string[]>;
 type AdhkarHistory = Record<string, { morning?: boolean; evening?: boolean }>;
 type ReviewHistory = Record<string, number>;
 type RecoveryState = Record<string, boolean>;
@@ -63,6 +64,7 @@ export default function JourneyPage() {
   const [adhkarDone, setAdhkarDone] = useState(0);
   const [quranStats, setQuranStats] = useState({ readToday: 0, memorized: 0, dueReviews: 0 });
   const [readingHistory, setReadingHistory] = useState<ReadingHistory>({});
+  const [readingDetailHistory, setReadingDetailHistory] = useState<ReadingDetailHistory>({});
   const [adhkarHistory, setAdhkarHistory] = useState<AdhkarHistory>({});
   const [reviewHistory, setReviewHistory] = useState<ReviewHistory>({});
   const [goals, setGoals] = useState<GoalState>(emptyGoals);
@@ -79,7 +81,19 @@ export default function JourneyPage() {
       const todayKey = new Date().toLocaleDateString("en-CA");
       const readingLog = JSON.parse(localStorage.getItem(READING_LOG_KEY) || "{}");
       const safeReadingLog = readingLog && typeof readingLog === "object" && !Array.isArray(readingLog) ? readingLog : {};
-      const readingCounts = Object.fromEntries(Object.entries(safeReadingLog).map(([date, keys]) => [date, Array.isArray(keys) ? new Set(keys).size : 0]));
+      const validReadingEntries = Object.entries(safeReadingLog).filter(([date, keys]) =>
+        /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && Array.isArray(keys)
+      );
+      const readingDetails: ReadingDetailHistory = Object.fromEntries(
+        validReadingEntries.map(([date, keys]) => [
+          date,
+          [...new Set((keys as unknown[]).filter((key): key is string =>
+            typeof key === "string" && /^\\d{1,3}:\\d{1,3}$/.test(key)
+          ))],
+        ])
+      );
+      const readingCounts = Object.fromEntries(Object.entries(readingDetails).map(([date, keys]) => [date, keys.length]));
+      setReadingDetailHistory(readingDetails);
       setReadingHistory(readingCounts);
       const memorization = JSON.parse(localStorage.getItem(MEMORIZATION_KEY) || "{}");
       const reviewSchedule = JSON.parse(localStorage.getItem(REVIEW_SCHEDULE_KEY) || "{}");
@@ -167,14 +181,22 @@ export default function JourneyPage() {
       const key = day.toLocaleDateString("en-CA");
       const record = records.get(key);
       const readCount = readingHistory[key] || 0;
-      const goalCount = record ? goalItems.filter((goal) => record.goals[goal.key]).length : 0;
-      const adhkar = Boolean(adhkarHistory[key]?.morning || adhkarHistory[key]?.evening);
-      const adhkarPeriods = Number(Boolean(adhkarHistory[key]?.morning)) + Number(Boolean(adhkarHistory[key]?.evening));
+      const completedGoalItems = record ? goalItems.filter((goal) => record.goals[goal.key]) : [];
+      const goalCount = completedGoalItems.length;
+      const adhkarMorning = Boolean(adhkarHistory[key]?.morning);
+      const adhkarEvening = Boolean(adhkarHistory[key]?.evening);
+      const adhkar = adhkarMorning || adhkarEvening;
+      const adhkarPeriods = Number(adhkarMorning) + Number(adhkarEvening);
+      const readKeys = readingDetailHistory[key] || [];
       const reviews = reviewHistory[key] || 0;
       const recorded = Boolean(record) || readCount > 0 || adhkar || reviews > 0;
-      return { key, day: day.getDate(), month: day.getMonth(), readCount, goalCount, adhkar, adhkarPeriods, reviews, recorded };
+      return {
+        key, day: day.getDate(), month: day.getMonth(), readCount, readKeys,
+        goalCount, goalTitles: completedGoalItems.map((goal) => goal.title),
+        adhkar, adhkarMorning, adhkarEvening, adhkarPeriods, reviews, recorded,
+      };
     });
-  }, [history, readingHistory, adhkarHistory, reviewHistory]);
+  }, [history, readingHistory, readingDetailHistory, adhkarHistory, reviewHistory]);
   const selectedActivity = monthlyActivity.find((day) => day.key === selectedActivityDate) || null;
   const selectedActivityLabel = selectedActivity
     ? new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedActivity.key}T12:00:00`))
@@ -288,12 +310,47 @@ export default function JourneyPage() {
               <button type="button" onClick={() => setSelectedActivityDate("")} className="text-xs text-[#849187] underline">إغلاق</button>
             </div>
             {selectedActivity.recorded ? (
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div><p className="text-lg font-bold tabular-nums text-[#315c43]">{selectedActivity.goalCount}</p><p className="text-[11px] text-[#849187]">أهداف مكتملة</p></div>
-                <div><p className="text-lg font-bold tabular-nums text-[#b18a3d]">{selectedActivity.readCount}</p><p className="text-[11px] text-[#849187]">آيات قراءة مسجلة</p></div>
-                <div><p className="text-lg font-bold tabular-nums text-[#6486a5]">{selectedActivity.adhkarPeriods}</p><p className="text-[11px] text-[#849187]">فترات أذكار مكتملة</p></div>
-                <div><p className="text-lg font-bold tabular-nums text-[#9b75a8]">{selectedActivity.reviews}</p><p className="text-[11px] text-[#849187]">مراجعات مسجلة</p></div>
-              </div>
+              <>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div><p className="text-lg font-bold tabular-nums text-[#315c43]">{selectedActivity.goalCount}</p><p className="text-[11px] text-[#849187]">أهداف مكتملة</p></div>
+                  <div><p className="text-lg font-bold tabular-nums text-[#b18a3d]">{selectedActivity.readCount}</p><p className="text-[11px] text-[#849187]">آيات قراءة مسجلة</p></div>
+                  <div><p className="text-lg font-bold tabular-nums text-[#6486a5]">{selectedActivity.adhkarPeriods}</p><p className="text-[11px] text-[#849187]">فترات أذكار مكتملة</p></div>
+                  <div><p className="text-lg font-bold tabular-nums text-[#9b75a8]">{selectedActivity.reviews}</p><p className="text-[11px] text-[#849187]">مراجعات مسجلة</p></div>
+                </div>
+                {selectedActivity.goalTitles.length > 0 && (
+                  <div className="mt-4 border-t border-[#e8ede5] pt-3">
+                    <h4 className="text-xs font-bold text-[#315c43]">الأهداف التي أُنجزت</h4>
+                    <ul className="mt-2 flex flex-wrap gap-2">
+                      {selectedActivity.goalTitles.map((goal) => <li key={goal} className="rounded-full bg-[#edf4eb] px-3 py-1 text-[11px] text-[#45664b]">{goal}</li>)}
+                    </ul>
+                  </div>
+                )}
+                {selectedActivity.readKeys.length > 0 && (
+                  <div className="mt-4 border-t border-[#e8ede5] pt-3">
+                    <h4 className="text-xs font-bold text-[#80632d]">مواضع القراءة المسجلة</h4>
+                    <div className="mt-2 space-y-1">
+                      {Object.entries(selectedActivity.readKeys.reduce<Record<number, number[]>>((groups, value) => {
+                        const [surah, ayah] = value.split(":").map(Number);
+                        if (surah >= 1 && surah <= 114 && ayah >= 1 && ayah <= 286) {
+                          groups[surah] = [...(groups[surah] || []), ayah];
+                        }
+                        return groups;
+                      }, {})).sort(([a], [b]) => Number(a) - Number(b)).map(([surah, ayahs]) => (
+                        <p key={surah} className="text-xs text-[#718176]">{surahNames[Number(surah) - 1]}: الآيات {ayahs.sort((a, b) => a - b).join("، ")}</p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {(selectedActivity.adhkarMorning || selectedActivity.adhkarEvening) && (
+                  <div className="mt-4 border-t border-[#e8ede5] pt-3">
+                    <h4 className="text-xs font-bold text-[#6486a5]">الأذكار المكتملة</h4>
+                    <p className="mt-2 text-xs text-[#718176]">{[selectedActivity.adhkarMorning ? "ورد الصباح" : "", selectedActivity.adhkarEvening ? "ورد المساء" : ""].filter(Boolean).join(" و ")}</p>
+                  </div>
+                )}
+                {selectedActivity.reviews > 0 && (
+                  <p className="mt-4 border-t border-[#e8ede5] pt-3 text-[11px] leading-5 text-[#849187]">سُجّلت {selectedActivity.reviews} مراجعة في هذا اليوم. السجل التاريخي الحالي يحفظ العدد اليومي ولا يحتفظ بتفاصيل الآيات التي روجعت.</p>
+                )}
+              </>
             ) : (
               <p className="mt-2 text-xs leading-6 text-[#849187]">لا توجد أنشطة مسجلة لهذا اليوم في السجلات المتاحة. هذا لا يعني أن اليوم كان بلا عبادة أو إنجاز.</p>
             )}
