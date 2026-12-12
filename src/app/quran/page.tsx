@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useClientValue, useStoredRaw, useStoredState, writeStoredRaw } from "../../lib/browser-state";
 
 type Surah = { number: number; name: string; englishName: string; numberOfAyahs: number; revelationType: string };
 type Ayah = { number: number; numberInSurah: number; text: string; audio?: string };
@@ -24,12 +25,12 @@ function syncJourneyQuranGoal() {
   try {
     const savedGoals = JSON.parse(localStorage.getItem(JOURNEY_GOALS_KEY) || "null");
     const goals = { ...emptyJourneyGoals, ...(savedGoals?.date === today ? savedGoals.goals : {}), quran: true };
-    localStorage.setItem(JOURNEY_GOALS_KEY, JSON.stringify({ date: today, goals }));
+    if (!writeStoredRaw(JOURNEY_GOALS_KEY, JSON.stringify({ date: today, goals }))) return;
     const savedHistory = JSON.parse(localStorage.getItem(JOURNEY_HISTORY_KEY) || "[]");
     const history = Array.isArray(savedHistory) ? savedHistory.filter((item) => item && item.date !== today) : [];
     history.push({ date: today, goals });
     history.sort((a, b) => a.date.localeCompare(b.date));
-    localStorage.setItem(JOURNEY_HISTORY_KEY, JSON.stringify(history.slice(-90)));
+    writeStoredRaw(JOURNEY_HISTORY_KEY, JSON.stringify(history.slice(-90)));
   } catch {
     // يظل موضع القراءة والعلامة محفوظين حتى إن تعذر تحديث الرحلة.
   }
@@ -43,72 +44,120 @@ function toLocalDate(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
+type AyahState = { surah: number; ayahs: Ayah[]; error: string };
+
+// الدوال التالية ثابتة على مستوى الوحدة، لأن useStoredState يعتمد على ثباتها.
+function readRequestedSurah(): number {
+  if (typeof window === "undefined") return 0;
+  const value = Number(new URLSearchParams(window.location.search).get("surah"));
+  return Number.isInteger(value) && value >= 1 && value <= 114 ? value : 0;
+}
+
+function parseSurahNumber(raw: string | null): number | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return Number.isInteger(parsed?.surah) && parsed.surah >= 1 && parsed.surah <= 114 ? parsed.surah : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseObjectRecord<T>(raw: string | null): T {
+  if (!raw) return {} as T;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as T) : ({} as T);
+  } catch {
+    return {} as T;
+  }
+}
+
+function parseBookmark(raw: string | null): { surah: number; ayah: number } | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.surah === "number" && typeof parsed?.ayah === "number" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseMemorization(raw: string | null) {
+  return parseObjectRecord<Record<string, "memorized" | "review">>(raw);
+}
+
+function parseReviewSchedule(raw: string | null) {
+  return parseObjectRecord<Record<string, ReviewItem>>(raw);
+}
+
+function parseReadingLog(raw: string | null) {
+  return parseObjectRecord<Record<string, string[]>>(raw);
+}
+
+function serializeJson<T>(value: T): string {
+  return JSON.stringify(value);
+}
+
 export default function QuranPage() {
   const [surahs, setSurahs] = useState<Surah[]>([]);
-  const [selected, setSelected] = useState(1);
-  const [ayahs, setAyahs] = useState<Ayah[]>([]);
   const [loadingSurahs, setLoadingSurahs] = useState(true);
-  const [loadingAyahs, setLoadingAyahs] = useState(false);
-  const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
   const [search, setSearch] = useState("");
-  const [bookmark, setBookmark] = useState<{ surah: number; ayah: number } | null>(null);
-  const [tafsir, setTafsir] = useState<Record<number, string>>({});
-  const [showTafsir, setShowTafsir] = useState(false);
+
+  // السورة المختارة: اختيار المستخدم أولاً، ثم رابط الصفحة، ثم آخر موضع قراءة، ثم الفاتحة.
+  const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
+  const requestedSurah = useClientValue(readRequestedSurah, 0);
+  const lastReadRaw = useStoredRaw(LAST_READ_KEY);
+  const lastReadSurah = useMemo(() => parseSurahNumber(lastReadRaw), [lastReadRaw]);
+  const selected = selectedChoice ?? (requestedSurah > 0 ? requestedSurah : lastReadSurah) ?? 1;
+
+  // الآيات تُحفظ مع رقم السورة التي تخصها، فلا تُعرض آيات سورة سابقة لسورة أخرى.
+  const [ayahState, setAyahState] = useState<AyahState | null>(null);
+  const ayahView = ayahState?.surah === selected ? ayahState : null;
+  const loadingAyahs = ayahView === null;
+  const ayahs = ayahView?.ayahs ?? [];
+  const error = listError || (ayahView?.error ?? "");
+
+  // التفسير مرتبط بالسورة نفسها، فيُخفى تلقائياً عند تغيير السورة.
+  const [tafsirCache, setTafsirCache] = useState<{ surah: number; entries: Record<number, string> } | null>(null);
+  const [tafsirOpenSurah, setTafsirOpenSurah] = useState<number | null>(null);
+  const [tafsirErr, setTafsirErr] = useState<{ surah: number; message: string } | null>(null);
   const [loadingTafsir, setLoadingTafsir] = useState(false);
-  const [tafsirError, setTafsirError] = useState("");
-  const [memorized, setMemorized] = useState<Record<string, "memorized" | "review">>({});
-  const [reviewSchedule, setReviewSchedule] = useState<Record<string, ReviewItem>>({});
-  const [readAyahs, setReadAyahs] = useState<Record<string, boolean>>({});
-  const [today, setToday] = useState("");
+  const tafsir: Record<number, string> = tafsirCache?.surah === selected ? tafsirCache.entries : {};
+  const showTafsir = tafsirOpenSurah === selected;
+  const tafsirError = tafsirErr?.surah === selected ? tafsirErr.message : "";
+
+  const [bookmark, setBookmark] = useStoredState(BOOKMARK_KEY, parseBookmark, serializeJson);
+  const [memorized, setMemorized] = useStoredState(MEMORIZATION_KEY, parseMemorization, serializeJson);
+  const [reviewSchedule, setReviewSchedule] = useStoredState(REVIEW_SCHEDULE_KEY, parseReviewSchedule, serializeJson);
+  const [readingLog, setReadingLog] = useStoredState(READING_LOG_KEY, parseReadingLog, serializeJson);
+  const today = useClientValue(() => toLocalDate(new Date()), "");
+  const readAyahs = useMemo(() => {
+    const keys = Array.isArray(readingLog[today]) ? readingLog[today] : [];
+    return Object.fromEntries(keys.map((key) => [key, true])) as Record<string, boolean>;
+  }, [readingLog, today]);
 
   useEffect(() => {
-    setToday(toLocalDate(new Date()));
-  }, []);
-
-  useEffect(() => {
-    try {
-      const savedSchedule = localStorage.getItem(REVIEW_SCHEDULE_KEY);
-      if (savedSchedule) setReviewSchedule(JSON.parse(savedSchedule));
-      const savedMemorization = localStorage.getItem(MEMORIZATION_KEY);
-      if (savedMemorization) setMemorized(JSON.parse(savedMemorization));
-      const saved = localStorage.getItem(BOOKMARK_KEY);
-      if (saved) setBookmark(JSON.parse(saved));
-      const readingLog = JSON.parse(localStorage.getItem(READING_LOG_KEY) || "{}");
-      const todayReads = Array.isArray(readingLog[toLocalDate(new Date())]) ? readingLog[toLocalDate(new Date())] : [];
-      setReadAyahs(Object.fromEntries(todayReads.map((key: string) => [key, true])));
-      const last = localStorage.getItem(LAST_READ_KEY);
-      if (last) {
-        const parsed = JSON.parse(last);
-        if (Number.isInteger(parsed.surah) && parsed.surah >= 1 && parsed.surah <= 114) setSelected(parsed.surah);
-      }
-      const requestedSurah = Number(new URLSearchParams(window.location.search).get("surah"));
-      if (Number.isInteger(requestedSurah) && requestedSurah >= 1 && requestedSurah <= 114) setSelected(requestedSurah);
-    } catch { /* تجاهل بيانات التخزين غير الصالحة */ }
-
     fetch(`${API}/surah`)
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((result) => setSurahs(result.data))
-      .catch(() => setError("تعذر الاتصال بمصدر القرآن. تحقق من الإنترنت ثم أعد المحاولة."))
+      .catch(() => setListError("تعذر الاتصال بمصدر القرآن. تحقق من الإنترنت ثم أعد المحاولة."))
       .finally(() => setLoadingSurahs(false));
   }, []);
 
   useEffect(() => {
     let active = true;
-    setTafsir({});
-    setShowTafsir(false);
-    setTafsirError("");
-    setLoadingAyahs(true);
-    setError("");
     fetch(`${API}/surah/${selected}/ar.alafasy`)
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((result: SurahResponse) => {
-        if (active) {
-          setAyahs(result.data.ayahs);
-          localStorage.setItem(LAST_READ_KEY, JSON.stringify({ surah: selected, ayah: 1 }));
-        }
+        if (!active) return;
+        setAyahState({ surah: selected, ayahs: result.data.ayahs, error: "" });
+        writeStoredRaw(LAST_READ_KEY, JSON.stringify({ surah: selected, ayah: 1 }));
       })
-      .catch(() => { if (active) setError("لم نتمكن من تحميل آيات السورة. تحقق من اتصال الإنترنت."); })
-      .finally(() => { if (active) setLoadingAyahs(false); });
+      .catch(() => {
+        if (active) setAyahState({ surah: selected, ayahs: [], error: "لم نتمكن من تحميل آيات السورة. تحقق من اتصال الإنترنت." });
+      });
     return () => { active = false; };
   }, [selected]);
 
@@ -121,24 +170,24 @@ export default function QuranPage() {
 
   async function loadTafsir() {
     if (showTafsir) {
-      setShowTafsir(false);
+      setTafsirOpenSurah(null);
       return;
     }
-    if (Object.keys(tafsir).length > 0) {
-      setShowTafsir(true);
+    if (tafsirCache?.surah === selected && Object.keys(tafsirCache.entries).length > 0) {
+      setTafsirOpenSurah(selected);
       return;
     }
     setLoadingTafsir(true);
-    setTafsirError("");
+    setTafsirErr(null);
     try {
       const response = await fetch(`${API}/surah/${selected}/ar.muyassar`);
       if (!response.ok) throw new Error("tafsir");
       const result: TafsirResponse = await response.json();
-      const entries = Object.fromEntries(result.data.ayahs.map((ayah) => [ayah.numberInSurah, ayah.text]));
-      setTafsir(entries);
-      setShowTafsir(true);
+      const entries: Record<number, string> = Object.fromEntries(result.data.ayahs.map((ayah) => [ayah.numberInSurah, ayah.text]));
+      setTafsirCache({ surah: selected, entries });
+      setTafsirOpenSurah(selected);
     } catch {
-      setTafsirError("تعذر تحميل التفسير الميسر حالياً. يمكنك المحاولة لاحقاً.");
+      setTafsirErr({ surah: selected, message: "تعذر تحميل التفسير الميسر حالياً. يمكنك المحاولة لاحقاً." });
     } finally {
       setLoadingTafsir(false);
     }
@@ -150,7 +199,6 @@ export default function QuranPage() {
       const next = { ...current };
       if (status) next[key] = status;
       else delete next[key];
-      localStorage.setItem(MEMORIZATION_KEY, JSON.stringify(next));
       return next;
     });
   }
@@ -167,7 +215,6 @@ export default function QuranPage() {
       } else if (!status) {
         delete next[key];
       }
-      localStorage.setItem(REVIEW_SCHEDULE_KEY, JSON.stringify(next));
       return next;
     });
   }
@@ -179,36 +226,28 @@ export default function QuranPage() {
       const nextInterval = previous.interval === 1 ? 3 : previous.interval === 3 ? 7 : previous.interval === 7 ? 14 : 30;
       const due = new Date();
       due.setDate(due.getDate() + nextInterval);
-      const next = { ...current, [key]: { dueDate: toLocalDate(due), interval: nextInterval, reviewedAt: toLocalDate(new Date()) } };
-      localStorage.setItem(REVIEW_SCHEDULE_KEY, JSON.stringify(next));
-      return next;
+      return { ...current, [key]: { dueDate: toLocalDate(due), interval: nextInterval, reviewedAt: toLocalDate(new Date()) } };
     });
     setAyahMemorization(ayah, "memorized");
   }
 
   function markAyahRead(ayah: number) {
-    const today = toLocalDate(new Date());
+    const dayKey = toLocalDate(new Date());
     const ayahKey = `${selected}:${ayah}`;
-    setReadAyahs((current) => ({ ...current, [ayahKey]: true }));
-    try {
-      const saved = JSON.parse(localStorage.getItem(READING_LOG_KEY) || "{}");
-      const log = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-      const todayKeys = Array.isArray(log[today]) ? log[today] : [];
-      if (!todayKeys.includes(ayahKey)) log[today] = [...todayKeys, ayahKey];
+    setReadingLog((current) => {
+      const log: Record<string, string[]> = { ...current };
+      const todayKeys = Array.isArray(log[dayKey]) ? log[dayKey] : [];
+      if (!todayKeys.includes(ayahKey)) log[dayKey] = [...todayKeys, ayahKey];
       const validDates = Object.keys(log).filter((date) => date.length === 10 && date[4] === "-" && date[7] === "-").sort();
-      const nextLog = Object.fromEntries(validDates.slice(-90).map((date) => [date, log[date]]));
-      localStorage.setItem(READING_LOG_KEY, JSON.stringify(nextLog));
-      syncJourneyQuranGoal();
-    } catch {
-      // لا يُسجّل الإنجاز في الرحلة إذا تعذر حفظ سجل القراءة.
-    }
+      return Object.fromEntries(validDates.slice(-90).map((date) => [date, log[date]]));
+    });
+    syncJourneyQuranGoal();
   }
 
   function saveBookmark(ayah: number) {
     const value = { surah: selected, ayah };
     setBookmark(value);
-    localStorage.setItem(BOOKMARK_KEY, JSON.stringify(value));
-    localStorage.setItem(LAST_READ_KEY, JSON.stringify(value));
+    writeStoredRaw(LAST_READ_KEY, JSON.stringify(value));
   }
 
   return (
@@ -219,7 +258,7 @@ export default function QuranPage() {
           <p className="text-sm text-[#e8d7a8]">سَكِينَة · القرآن الكريم</p>
           <h1 className="mt-3 text-3xl font-bold">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</h1>
           <p className="mt-3 text-sm leading-7 text-[#e1eee5]">المصحف الشريف مع التلاوة، وحفظ موضع القراءة والعلامة المرجعية على جهازك.</p>
-          {bookmark && <button onClick={() => setSelected(bookmark.surah)} className="mt-5 rounded-full bg-[#e8d49b] px-4 py-2 text-sm font-bold text-[#234b37]">متابعة من {surahs.find((s) => s.number === bookmark.surah)?.name ?? `السورة ${bookmark.surah}`} · الآية {bookmark.ayah}</button>}
+          {bookmark && <button onClick={() => setSelectedChoice(bookmark.surah)} className="mt-5 rounded-full bg-[#e8d49b] px-4 py-2 text-sm font-bold text-[#234b37]">متابعة من {surahs.find((s) => s.number === bookmark.surah)?.name ?? `السورة ${bookmark.surah}`} · الآية {bookmark.ayah}</button>}
           <Link href="/quran/review" className="mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">مراجعة الحفظ · جدول المراجعات</Link>
           <Link href="/quran/progress" className="mr-2 mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">إنجاز الحفظ · الخطة اليومية</Link>
           <Link href="/quran/test" className="mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">التسميع الذاتي · اختبر حفظك</Link>
@@ -229,7 +268,7 @@ export default function QuranPage() {
           <label htmlFor="surah-search" className="mb-2 block text-sm font-semibold">ابحث عن سورة</label>
           <input id="surah-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اسم السورة أو رقمها..." className="w-full rounded-xl border border-[#dfe6dc] bg-[#fbfcf9] px-4 py-3 outline-none focus:border-[#8eaa91]" />
           <label htmlFor="surah-select" className="mb-2 mt-4 block text-sm font-semibold">اختر السورة</label>
-          <select id="surah-select" value={selected} onChange={(event) => setSelected(Number(event.target.value))} className="w-full rounded-xl border border-[#dfe6dc] bg-white px-4 py-3">
+          <select id="surah-select" value={selected} onChange={(event) => setSelectedChoice(Number(event.target.value))} className="w-full rounded-xl border border-[#dfe6dc] bg-white px-4 py-3">
             {filteredSurahs.map((surah) => <option key={surah.number} value={surah.number}>{surah.number}. {surah.name} — {surah.numberOfAyahs} آية</option>)}
           </select>
           {loadingSurahs && <p className="mt-2 text-xs text-[#829187]">جارٍ تحميل فهرس السور...</p>}
@@ -273,7 +312,7 @@ export default function QuranPage() {
               <button type="button" onClick={() => setAyahMemorization(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? null : "review")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "bg-[#f6ebd5] text-[#80632d]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "قيد المراجعة ✓" : "تحتاج مراجعة"}</button>
               <button onClick={() => saveBookmark(ayah.numberInSurah)}  className={`rounded-full px-3 py-2 text-xs ${bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "bg-[#e9dfc2] text-[#715827]" : "bg-[#edf3ed] text-[#416c51]"}`}>{bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "★ محفوظة" : "☆ حفظ علامة"}</button>{ayah.audio && <audio controls preload="none" className="h-9 max-w-full" src={ayah.audio} aria-label={`تلاوة الآية ${ayah.numberInSurah}`} />}</div>
           </article>)}</div>
-          <div className="mt-6 flex items-center justify-between gap-3"><button disabled={selected <= 1} onClick={() => { setSelected((value) => value - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full border border-[#dfe6dc] px-4 py-2 text-sm disabled:opacity-40">السورة السابقة</button><span className="text-xs text-[#87958a]">{selected} / 114</span><button disabled={selected >= 114} onClick={() => { setSelected((value) => value + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-[#175c40] px-4 py-2 text-sm text-white disabled:opacity-40">السورة التالية</button></div>
+          <div className="mt-6 flex items-center justify-between gap-3"><button disabled={selected <= 1} onClick={() => { setSelectedChoice(selected - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full border border-[#dfe6dc] px-4 py-2 text-sm disabled:opacity-40">السورة السابقة</button><span className="text-xs text-[#87958a]">{selected} / 114</span><button disabled={selected >= 114} onClick={() => { setSelectedChoice(selected + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-[#175c40] px-4 py-2 text-sm text-white disabled:opacity-40">السورة التالية</button></div>
         </section>}
         <p className="mt-5 text-center text-xs leading-6 text-[#8a968c]">النص القرآني والتلاوة يُحمّلان من خدمة AlQuran Cloud عند توفر الإنترنت. العلامة المرجعية وموضع القراءة يُحفظان محلياً على جهازك.</p>
       </div>

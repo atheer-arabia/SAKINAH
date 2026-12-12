@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { readStoredRaw, useClientValue, useStoredRaw, useStoredState, writeStoredRaw } from "../../lib/browser-state";
 
 type Dhikr = {
   id: string;
@@ -137,65 +138,109 @@ const evening: Dhikr[] = morning.map((item) =>
     : item
 );
 
+const COMPLETION_HISTORY_KEY = "sakina.adhkar.completion-history.v1";
+
+type DailyRecord = { date: string; counts: Record<string, number> };
+const EMPTY_DAILY: DailyRecord = { date: "", counts: {} };
+
+function serializeJson<T>(value: T): string {
+  return JSON.stringify(value);
+}
+
+function hasInvalidJson(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    JSON.parse(raw);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function parseReminderSettings(raw: string | null): ReminderSettings {
+  if (!raw) return DEFAULT_REMINDERS;
+  try {
+    const parsed = (JSON.parse(raw) ?? {}) as Partial<ReminderSettings>;
+    return {
+      ...DEFAULT_REMINDERS,
+      ...parsed,
+      morningAnchor: parsed.morningAnchor === "Sunrise" ? "Sunrise" : "Fajr",
+      eveningAnchor: parsed.eveningAnchor === "Maghrib" ? "Maghrib" : "Asr",
+      morningOffset: [0, 15, 20, 30, 60].includes(Number(parsed.morningOffset)) ? Number(parsed.morningOffset) : 20,
+      eveningOffset: [0, 15, 20, 30, 60].includes(Number(parsed.eveningOffset)) ? Number(parsed.eveningOffset) : 0,
+    };
+  } catch {
+    return DEFAULT_REMINDERS;
+  }
+}
+
+function parsePrayerCache(raw: string | null, today: string): PrayerTimesCache | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as PrayerTimesCache;
+    return parsed.date === today && parsed.timings ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseDailyRecord(raw: string | null): DailyRecord {
+  if (!raw) return EMPTY_DAILY;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      date: typeof parsed?.date === "string" ? parsed.date : "",
+      counts: parsed?.counts && typeof parsed.counts === "object" && !Array.isArray(parsed.counts) ? parsed.counts : {},
+    };
+  } catch {
+    return EMPTY_DAILY;
+  }
+}
+
+// يُسجَّل اكتمال الورد في سجل الأذكار، ويُحدَّث هذا السجل عند كل زيادة تُكمل الورد.
+function recordCompletion(period: "morning" | "evening", today: string) {
+  try {
+    const saved = JSON.parse(readStoredRaw(COMPLETION_HISTORY_KEY) || "{}");
+    const history = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    const dayRecord = history[today] && typeof history[today] === "object" ? history[today] : {};
+    history[today] = { ...dayRecord, [period]: true };
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 89);
+    const cutoffKey = localDateKeyFromDate(cutoff);
+    for (const date of Object.keys(history)) if (date < cutoffKey) delete history[date];
+    writeStoredRaw(COMPLETION_HISTORY_KEY, JSON.stringify(history));
+  } catch {
+    // يظل التقدم متاحاً في هذه الجلسة إن تعذر التخزين.
+  }
+}
+
 export default function WorshipPage() {
   const [period, setPeriod] = useState<"morning" | "evening">("morning");
-  const [progress, setProgress] = useState<Record<string, number>>({});
-  const [ready, setReady] = useState(false);
-  const [loadedDailyKey, setLoadedDailyKey] = useState("");
-  const [reminderSettings, setReminderSettings] = useState<ReminderSettings>(DEFAULT_REMINDERS);
-  const [remindersReady, setRemindersReady] = useState(false);
-  const [prayerCache, setPrayerCache] = useState<PrayerTimesCache | null>(null);
   const [reminderStatus, setReminderStatus] = useState("");
+  const today = useClientValue(localDateKey, "");
+  const currentDate = useMemo(() => (today ? new Date(`${today}T12:00:00`) : null), [today]);
   const items = period === "morning" ? morning : evening;
   const key = `sakina.adhkar.${period}.v1`;
-  const [currentDate, setCurrentDate] = useState<Date | null>(null);
-  const today = currentDate ? localDateKeyFromDate(currentDate) : "";
-
-  useEffect(() => {
-    setCurrentDate(new Date());
-  }, []);
   const dailyKey = `${key}.daily`;
 
-  useEffect(() => {
-    try {
-      const savedSettings = localStorage.getItem(REMINDER_SETTINGS_KEY);
-      if (savedSettings) {
-        const parsed = JSON.parse(savedSettings) as Partial<ReminderSettings>;
-        setReminderSettings({
-          ...DEFAULT_REMINDERS,
-          ...parsed,
-          morningAnchor: parsed.morningAnchor === "Sunrise" ? "Sunrise" : "Fajr",
-          eveningAnchor: parsed.eveningAnchor === "Maghrib" ? "Maghrib" : "Asr",
-          morningOffset: [0, 15, 20, 30, 60].includes(Number(parsed.morningOffset)) ? Number(parsed.morningOffset) : 20,
-          eveningOffset: [0, 15, 20, 30, 60].includes(Number(parsed.eveningOffset)) ? Number(parsed.eveningOffset) : 0,
-        });
-      }
-      const cachedPrayer = localStorage.getItem(PRAYER_CACHE_KEY);
-      if (cachedPrayer) {
-        const parsed = JSON.parse(cachedPrayer) as PrayerTimesCache;
-        if (parsed.date === dateKey() && parsed.timings) setPrayerCache(parsed);
-      }
-    } catch {
-      setReminderStatus("تعذر تحميل إعدادات التذكير المحفوظة.");
-    } finally {
-      setRemindersReady(true);
-    }
-  }, []);
+  const prayerRaw = useStoredRaw(PRAYER_CACHE_KEY);
+  const settingsRaw = useStoredRaw(REMINDER_SETTINGS_KEY);
+  const [reminderSettings, setReminderSettings] = useStoredState(REMINDER_SETTINGS_KEY, parseReminderSettings, serializeJson);
+  const [dailyRecord, setDailyRecord] = useStoredState(dailyKey, parseDailyRecord, serializeJson);
+  const prayerCache = useMemo(() => parsePrayerCache(prayerRaw, today), [prayerRaw, today]);
+  const progress = useMemo<Record<string, number>>(
+    () => (dailyRecord.date === today ? dailyRecord.counts : {}),
+    [dailyRecord, today],
+  );
+  const storageLoadFailed = hasInvalidJson(settingsRaw) || hasInvalidJson(prayerRaw);
+  const statusText = reminderStatus || (storageLoadFailed ? "تعذر تحميل إعدادات التذكير المحفوظة." : "");
 
   useEffect(() => {
-    if (!remindersReady) return;
-    try {
-      localStorage.setItem(REMINDER_SETTINGS_KEY, JSON.stringify(reminderSettings));
-    } catch {
-      setReminderStatus("تعذر حفظ إعدادات التذكير على هذا الجهاز.");
-    }
-  }, [reminderSettings, remindersReady]);
-
-  useEffect(() => {
-    if (!remindersReady || !reminderSettings.enabled || !prayerCache?.timings) return;
+    if (!reminderSettings.enabled || !prayerCache?.timings) return;
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
 
-    const checkReminders = () => {
+    // يعيد true إذا تعذر عرض إشعار مستحق. لا يضبط الحالة هنا لأن الفحص الأول يعمل داخل المؤثر مباشرة.
+    const checkReminders = (): boolean => {
       const now = new Date();
       const todayKey = dateKey(now);
       let sent: Record<string, boolean> = {};
@@ -216,6 +261,7 @@ export default function WorshipPage() {
           time: reminderDate(prayerCache.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset, new Date()),
         },
       ];
+      let failed = false;
       for (const plan of plans) {
         const sentKey = `${todayKey}:${plan.id}`;
         if (!plan.time || sent[sentKey]) continue;
@@ -229,52 +275,20 @@ export default function WorshipPage() {
             sent[sentKey] = true;
             localStorage.setItem(REMINDER_SENT_KEY, JSON.stringify(sent));
           } catch {
-            setReminderStatus("تعذر عرض الإشعار. تحقق من أذونات المتصفح.");
+            failed = true;
           }
         }
       }
+      return failed;
     };
 
     checkReminders();
-    const timer = window.setInterval(checkReminders, 30_000);
+    // لم يُسجَّل الإشعار الفاشل كمرسل، فالدورة التالية تعيد المحاولة وتعرض الرسالة عند استمرار الفشل.
+    const timer = window.setInterval(() => {
+      if (checkReminders()) setReminderStatus("تعذر عرض الإشعار. تحقق من أذونات المتصفح.");
+    }, 30_000);
     return () => window.clearInterval(timer);
-  }, [prayerCache, reminderSettings, remindersReady]);
-
-  useEffect(() => {
-    setReady(false);
-    try {
-      const saved = localStorage.getItem(dailyKey);
-      const parsed = saved ? JSON.parse(saved) : null;
-      setProgress(parsed?.date === today && parsed.counts && typeof parsed.counts === "object" ? parsed.counts : {});
-    } catch {
-      setProgress({});
-    }
-    setLoadedDailyKey(dailyKey);
-    setReady(true);
-  }, [dailyKey, today]);
-
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      localStorage.setItem(dailyKey, JSON.stringify({ date: today, counts: progress }));
-      localStorage.setItem(key, JSON.stringify(progress));
-      const historyKey = "sakina.adhkar.completion-history.v1";
-      const savedHistory = JSON.parse(localStorage.getItem(historyKey) || "{}");
-      const history = savedHistory && typeof savedHistory === "object" && !Array.isArray(savedHistory) ? savedHistory : {};
-      const targetsMet = items.every((item) => (progress[item.id] ?? 0) >= item.count);
-      const dayRecord = history[today] && typeof history[today] === "object" ? history[today] : {};
-      if (targetsMet) {
-        history[today] = { ...dayRecord, [period]: true };
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - 89);
-        const cutoffKey = localDateKeyFromDate(cutoff);
-        for (const date of Object.keys(history)) if (date < cutoffKey) delete history[date];
-        localStorage.setItem(historyKey, JSON.stringify(history));
-      }
-    } catch {
-      // Progress remains available in the current session if storage is unavailable.
-    }
-  }, [dailyKey, key, items, period, progress, ready, today]);
+  }, [prayerCache, reminderSettings]);
 
   const completed = useMemo(
     () => items.filter((item) => (progress[item.id] ?? 0) >= item.count).length,
@@ -283,19 +297,23 @@ export default function WorshipPage() {
   const total = items.length;
 
   useEffect(() => {
-    if (!ready || loadedDailyKey !== dailyKey || completed !== total) return;
+    if (completed !== total) return;
     syncJourneyAdhkarGoal(true);
-  }, [completed, dailyKey, loadedDailyKey, ready, total]);
+  }, [completed, total]);
+
+  function saveProgress(nextCounts: Record<string, number>) {
+    if (!today) return;
+    setDailyRecord({ date: today, counts: nextCounts });
+    writeStoredRaw(key, serializeJson(nextCounts));
+    if (items.every((item) => (nextCounts[item.id] ?? 0) >= item.count)) recordCompletion(period, today);
+  }
 
   function increment(item: Dhikr) {
-    setProgress((current) => ({
-      ...current,
-      [item.id]: Math.min(item.count, (current[item.id] ?? 0) + 1),
-    }));
+    saveProgress({ ...progress, [item.id]: Math.min(item.count, (progress[item.id] ?? 0) + 1) });
   }
 
   function reset() {
-    setProgress({});
+    saveProgress({});
   }
 
   return (
@@ -364,7 +382,7 @@ export default function WorshipPage() {
           {reminderSettings.enabled ? "إعادة تفعيل إذن التذكير" : "تفعيل تذكيرات الأذكار"}
         </button>
         {reminderSettings.enabled && <button type="button" onClick={() => { setReminderSettings((current) => ({ ...current, enabled: false })); setReminderStatus("تم إيقاف تذكيرات الأذكار."); }} className="mt-2 w-full rounded-xl border border-[#dce5d9] px-4 py-2 text-sm font-semibold text-[#617568]">إيقاف التذكيرات</button>}
-        {reminderStatus && <p role="status" className="mt-3 text-xs leading-6 text-[#718176]">{reminderStatus}</p>}
+        {statusText && <p role="status" className="mt-3 text-xs leading-6 text-[#718176]">{statusText}</p>}
         <p className="mt-2 text-[11px] leading-5 text-[#9aa59a]">التنبيهات تعمل فقط أثناء بقاء صفحة الأذكار مفتوحة، وقد تتأثر بقيود المتصفح وتوفير الطاقة. لا تعمل كمنبّه خلفي مضمون. لا يُستخدم موقعك هنا؛ تُقرأ المواقيت المخزنة محلياً بعد إعدادها من صفحة الصلاة.</p>
         {!prayerCache && <Link href="/prayer" className="mt-3 inline-flex text-xs font-bold text-[#9a762f]">إعداد مواقيت الصلاة أولاً ←</Link>}
       </section>

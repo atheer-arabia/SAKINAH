@@ -44,8 +44,8 @@ run_checks() {
   echo "== npm test"
   npm test || { echo "FAIL: npm test"; return 5; }
 
-  echo "== npm run lint (full project; browser hydration rule excluded)"
-  npm run lint -- --rule 'react-hooks/set-state-in-effect: off' || { echo "FAIL: lint"; return 6; }
+  echo "== npm run lint (full project)"
+  npm run lint || { echo "FAIL: lint"; return 6; }
 
   echo "== TypeScript"
   npx tsc --noEmit || { echo "FAIL: TypeScript"; return 7; }

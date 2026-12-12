@@ -37,12 +37,8 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      # TEMPORARY, tracked debt: react-hooks/set-state-in-effect is turned off here only.
-      # 17 flagged sites remain (journey, knowledge, home, prayer, quran, quran/review,
-      # quran/test, worship). The progress page shows the fix pattern (useSyncExternalStore).
-      # Remove this override once those sites are migrated.
       - name: ESLint on the entire project
-        run: "npm run lint -- --rule 'react-hooks/set-state-in-effect: off'"
+        run: npm run lint
 
       - name: TypeScript
         run: npx tsc --noEmit

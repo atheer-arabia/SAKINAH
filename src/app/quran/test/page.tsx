@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useClientValue, useStoredState } from "../../../lib/browser-state";
 
 type Surah = { number: number; name: string; numberOfAyahs: number };
 type Ayah = { numberInSurah: number; text: string; audio?: string };
@@ -77,15 +78,43 @@ const TEST_HISTORY_KEY = "sakina.quran.self-test-history.v1";
 function localDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-function readObject<T>(key: string): T {
+// دوال التحليل والتسلسل ثابتة على مستوى الوحدة، لأن useStoredState يعتمد على ثباتها.
+function parseObjectRecord<T>(raw: string | null): T {
+  if (!raw) return {} as T;
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return {} as T;
-    const value = JSON.parse(raw);
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {} as T;
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as T) : ({} as T);
   } catch {
     return {} as T;
   }
+}
+
+function parseMemorization(raw: string | null) {
+  return parseObjectRecord<Record<string, string>>(raw);
+}
+
+function parseSchedule(raw: string | null) {
+  return parseObjectRecord<Record<string, ReviewItem>>(raw);
+}
+
+function parseHistory(raw: string | null): TestResult[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TestResult[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function serializeJson<T>(value: T): string {
+  return JSON.stringify(value);
+}
+
+function readSpeechSupport(): boolean {
+  if (typeof window === "undefined") return false;
+  const speechWindow = window as SpeechWindow;
+  return Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition);
 }
 function nextReviewInterval(interval: number) {
   if (interval <= 1) return 3;
@@ -98,8 +127,8 @@ export default function QuranSelfTestPage() {
   const [surahs, setSurahs] = useState<Surah[]>([]);
   const [selected, setSelected] = useState(1);
   const [sessionMode, setSessionMode] = useState<"smart" | "random">("smart");
-  const [memorization, setMemorization] = useState<Record<string, string>>({});
-  const [schedule, setSchedule] = useState<Record<string, ReviewItem>>({});
+  const [memorization, setMemorization] = useStoredState(MEMORIZATION_KEY, parseMemorization, serializeJson);
+  const [schedule, setSchedule] = useStoredState(SCHEDULE_KEY, parseSchedule, serializeJson);
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
   const [questionKeys, setQuestionKeys] = useState<string[]>([]);
   const [position, setPosition] = useState(0);
@@ -109,28 +138,15 @@ export default function QuranSelfTestPage() {
   const [loadingAyahs, setLoadingAyahs] = useState(false);
   const [error, setError] = useState("");
   const [finished, setFinished] = useState(false);
-  const [history, setHistory] = useState<TestResult[]>([]);
-  const [today, setToday] = useState("");
-  const [speechSupported, setSpeechSupported] = useState(false);
+  const [history, setHistory] = useStoredState(TEST_HISTORY_KEY, parseHistory, serializeJson);
+  const today = useClientValue(() => localDate(new Date()), "");
+  const speechSupported = useClientValue(readSpeechSupport, false);
   const [speechStatus, setSpeechStatus] = useState<"idle" | "listening" | "ended" | "error">("idle");
   const [speechError, setSpeechError] = useState("");
   const [transcript, setTranscript] = useState("");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
-    const speechWindow = window as SpeechWindow;
-    setSpeechSupported(Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition));
-  }, []);
-
-  useEffect(() => {
-    setToday(localDate(new Date()));
-    setMemorization(readObject<Record<string, string>>(MEMORIZATION_KEY));
-    setSchedule(readObject<Record<string, ReviewItem>>(SCHEDULE_KEY));
-    try {
-      const raw = localStorage.getItem(TEST_HISTORY_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed)) setHistory(parsed as TestResult[]);
-    } catch { /* تجاهل سجل الاختبار التالف */ }
     fetch(`${API}/surah`)
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((result) => setSurahs(result.data as Surah[]))
@@ -307,9 +323,6 @@ export default function QuranSelfTestPage() {
     setSchedule(nextSchedule);
     setMemorization(nextMemorization);
     setHistory(nextHistory);
-    localStorage.setItem(SCHEDULE_KEY, JSON.stringify(nextSchedule));
-    localStorage.setItem(MEMORIZATION_KEY, JSON.stringify(nextMemorization));
-    localStorage.setItem(TEST_HISTORY_KEY, JSON.stringify(nextHistory));
     recognitionRef.current?.abort();
     recognitionRef.current = null;
     setTranscript("");

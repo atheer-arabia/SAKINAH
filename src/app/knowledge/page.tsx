@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useStoredState } from "../../lib/browser-state";
 
 type Entry = {
   id: string;
@@ -81,23 +82,19 @@ const entries: Entry[] = [
   },
 ];
 
+function parseMadhhab(raw: string | null): Madhhab {
+  return raw && (madhahib as readonly string[]).includes(raw) ? (raw as Madhhab) : "الشافعي";
+}
+
+function serializeMadhhab(value: Madhhab): string {
+  return value;
+}
+
 export default function KnowledgePage() {
   const [category, setCategory] = useState("الكل");
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string | null>("intentions");
-  const [madhhab, setMadhhab] = useState<Madhhab>("الشافعي");
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(MADHHAB_KEY);
-      if (saved && madhahib.includes(saved as Madhhab)) setMadhhab(saved as Madhhab);
-    } catch { /* تجاهل تعذر قراءة التفضيل */ }
-  }, []);
-
-  function changeMadhhab(value: Madhhab) {
-    setMadhhab(value);
-    try { localStorage.setItem(MADHHAB_KEY, value); } catch { /* يبقى الاختيار لهذه الجلسة */ }
-  }
+  const [madhhab, changeMadhhab] = useStoredState(MADHHAB_KEY, parseMadhhab, serializeMadhhab);
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("ar");

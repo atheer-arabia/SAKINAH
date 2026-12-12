@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useClientValue, useStoredRaw, useStoredState, writeStoredRaw } from "../../../lib/browser-state";
 
 type Surah = { number: number; name: string; englishName: string };
 type Ayah = { numberInSurah: number; text: string };
@@ -26,9 +27,18 @@ function safeObject<T>(value: string | null): T {
   }
 }
 
+function parseSchedule(raw: string | null) {
+  return safeObject<Record<string, ReviewItem>>(raw);
+}
+
+function serializeJson<T>(value: T): string {
+  return JSON.stringify(value);
+}
+
 export default function QuranReviewPage() {
-  const [schedule, setSchedule] = useState<Record<string, ReviewItem>>({});
-  const [memorization, setMemorization] = useState<Record<string, string>>({});
+  const [schedule, setSchedule] = useStoredState(SCHEDULE_KEY, parseSchedule, serializeJson);
+  const memorizationRaw = useStoredRaw(MEMORIZATION_KEY);
+  const memorization = useMemo(() => safeObject<Record<string, string>>(memorizationRaw), [memorizationRaw]);
   const [surahs, setSurahs] = useState<Record<number, string>>({});
   const [ayahTexts, setAyahTexts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -36,8 +46,6 @@ export default function QuranReviewPage() {
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    setSchedule(safeObject< Record<string, ReviewItem> >(localStorage.getItem(SCHEDULE_KEY)));
-    setMemorization(safeObject<Record<string, string>>(localStorage.getItem(MEMORIZATION_KEY)));
     fetch(`${API}/surah`)
       .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
       .then((result) => {
@@ -58,11 +66,7 @@ export default function QuranReviewPage() {
     .filter((entry): entry is ReviewEntry => !!entry && entry.surah >= 1 && entry.surah <= 114 && entry.ayah >= 1)
     .sort((a, b) => Number(!!b.item.needsFixation) - Number(!!a.item.needsFixation) || a.item.dueDate.localeCompare(b.item.dueDate) || a.surah - b.surah || a.ayah - b.ayah), [schedule]);
 
-  const [today, setToday] = useState("");
-
-  useEffect(() => {
-    setToday(localDate(new Date()));
-  }, []);
+  const today = useClientValue(() => localDate(new Date()), "");
   const dueEntries = useMemo(() => entries.filter((entry) => (entry.item.dueDate <= today || entry.item.needsFixation === true) && memorization[entry.key] === "memorized"), [entries, memorization, today]);
   const upcoming = useMemo(() => entries.filter((entry) => entry.item.dueDate > today && entry.item.needsFixation !== true && memorization[entry.key] === "memorized"), [entries, memorization, today]);
   const dueBySurah = useMemo(() => {
@@ -101,7 +105,6 @@ export default function QuranReviewPage() {
       [entry.key]: { dueDate: localDate(due), interval: nextInterval, reviewedAt: today, needsFixation: false, mismatchCount: 0 },
     };
     setSchedule(next);
-    localStorage.setItem(SCHEDULE_KEY, JSON.stringify(next));
     try {
       const savedHistory = safeObject<Record<string, number>>(localStorage.getItem(REVIEW_HISTORY_KEY));
       const history = { ...savedHistory, [today]: (Number(savedHistory[today]) || 0) + 1 };
@@ -109,7 +112,7 @@ export default function QuranReviewPage() {
       cutoff.setDate(cutoff.getDate() - 89);
       const cutoffKey = localDate(cutoff);
       for (const date of Object.keys(history)) if (date < cutoffKey) delete history[date];
-      localStorage.setItem(REVIEW_HISTORY_KEY, JSON.stringify(history));
+      writeStoredRaw(REVIEW_HISTORY_KEY, JSON.stringify(history));
 
       const savedDetails = safeObject<Record<string, string[]>>(localStorage.getItem(REVIEW_DETAILS_KEY));
       const dailyDetails = Array.isArray(savedDetails[today]) ? savedDetails[today] : [];
@@ -120,7 +123,7 @@ export default function QuranReviewPage() {
       for (const date of Object.keys(nextDetails)) {
         if (date < cutoffKey || !/^\d{4}-\d{2}-\d{2}$/.test(date)) delete nextDetails[date];
       }
-      localStorage.setItem(REVIEW_DETAILS_KEY, JSON.stringify(nextDetails));
+      writeStoredRaw(REVIEW_DETAILS_KEY, JSON.stringify(nextDetails));
     } catch {
       // يبقى تحديث موعد المراجعة محفوظاً حتى إن تعذر تحديث السجل الإحصائي.
     }
