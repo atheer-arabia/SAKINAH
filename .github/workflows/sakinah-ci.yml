@@ -67,30 +67,49 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && break; sleep 1; done
           cat > /tmp/pw/check.mjs <<'EOF'
           import { chromium } from "playwright";
+          const base = "http://localhost:3000";
+          const routes = ["/", "/quran", "/quran/review", "/quran/test", "/quran/progress", "/worship", "/journey", "/knowledge", "/prayer", "/backup"];
+          // أخطاء الـhydration وأخطاء React الدنيا تُعد فشلاً. أخطاء الشبكة والتحذيرات تُطبع فقط.
+          const fatalPattern = /hydrat|Minified React error|did not match|Text content does not match/i;
           const browser = await chromium.launch({ channel: "chrome" });
-          const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
-          const problems = [];
-          page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
-          page.on("console", (m) => { if (m.type() === "error") problems.push(`console.error: ${m.text()}`); });
-          await page.goto("http://localhost:3000/", { waitUntil: "networkidle" });
-          const result = await page.evaluate(() => {
-            const links = [...document.querySelectorAll("a")].filter((a) => /\/(quran|worship|knowledge|journey)$/.test(a.getAttribute("href") || ""));
-            const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
-            return {
-              sectionLinks: links.length,
-              direction: getComputedStyle(document.documentElement).direction,
-              hasFlex: all.some((cs) => cs.display === "flex"),
-              hasRoundedCard: all.some((cs) => parseFloat(cs.borderTopLeftRadius) >= 12),
-              bodyBackground: getComputedStyle(document.body).backgroundColor,
-            };
-          });
-          await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
-          console.log(JSON.stringify(result));
-          console.log(problems.length ? problems.join("\n") : "no page or console errors");
+          const failures = [];
+          const notes = [];
+          for (const route of routes) {
+            const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+            const problems = [];
+            page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+            page.on("console", (m) => { if (m.type() === "error") problems.push(`console.error: ${m.text()}`); });
+            const response = await page.goto(base + route, { waitUntil: "networkidle" });
+            if (!response || response.status() >= 400) failures.push(`${route}: HTTP ${response?.status()}`);
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+            if (overflow) notes.push(`${route}: horizontal page scroll at 390px`);
+            const fatal = problems.filter((p) => p.startsWith("pageerror") || fatalPattern.test(p));
+            const other = problems.filter((p) => !fatal.includes(p));
+            if (other.length) notes.push(`${route} (non-fatal): ${other.join(" | ")}`);
+            if (fatal.length) failures.push(`${route}: ${fatal.join(" | ")}`);
+            if (route === "/") {
+              const result = await page.evaluate(() => {
+                const links = [...document.querySelectorAll("a")].filter((a) => /\/(quran|worship|knowledge|journey)$/.test(a.getAttribute("href") || ""));
+                const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
+                return {
+                  sectionLinks: links.length,
+                  direction: getComputedStyle(document.documentElement).direction,
+                  hasFlex: all.some((cs) => cs.display === "flex"),
+                  hasRoundedCard: all.some((cs) => parseFloat(cs.borderTopLeftRadius) >= 12),
+                };
+              });
+              await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
+              console.log(JSON.stringify(result));
+              if (!(result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
+                failures.push("/: home styling check failed");
+              }
+            }
+            await page.close();
+          }
           await browser.close();
-          const ok = result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard && !problems.some((p) => p.startsWith("pageerror"));
-          if (!ok) { console.error("Visual check failed"); process.exit(1); }
-          console.log("Visual check passed");
+          if (notes.length) console.log(notes.join("\n"));
+          if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
+          console.log(`Checked ${routes.length} routes: no page errors or hydration mismatches. Home styling check passed.`);
           EOF
           node /tmp/pw/check.mjs
 
