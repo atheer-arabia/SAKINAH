@@ -1,26 +1,90 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --sakinah-bg: #f5f6f0;
+  --sakinah-surface: #ffffff;
+  --sakinah-surface-soft: #eef2e9;
+  --sakinah-green: #174c38;
+  --sakinah-green-strong: #123d2e;
+  --sakinah-green-soft: #e7efe7;
+  --sakinah-gold: #b69a5e;
+  --sakinah-ink: #1d3027;
+  --sakinah-muted: #68786d;
+  --sakinah-border: #e1e7dd;
+  --background: var(--sakinah-bg);
+  --foreground: var(--sakinah-ink);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  min-height: 100%;
+  background: var(--sakinah-bg);
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--sakinah-bg);
+  color: var(--sakinah-ink);
+  font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
+  font-feature-settings: "kern";
+  text-rendering: optimizeLegibility;
+}
+
+body,
+button,
+input,
+select,
+textarea {
+  font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
+}
+
+main {
+  font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif !important;
+  letter-spacing: normal;
+}
+
+main :where(h1, h2, h3, h4, p, a, button, label, span) {
+  letter-spacing: normal;
+}
+
+main .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.7;
+}
+
+main .text-\\[10px\\],
+main .text-\\[11px\\] {
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--sakinah-gold) 75%, white);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: #ffffff;
+  background: var(--sakinah-green);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
