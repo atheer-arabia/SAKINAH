@@ -80,7 +80,7 @@ export default function Home() {
   }
 
   return (
-    <main dir="rtl" className={`min-h-screen transition-colors duration-300 ${dark ? "bg-[#101b17] text-[#f5f0e5]" : "bg-[#f5f6f0] text-[#1d3027]"}`} >
+    <main dir="rtl" className={`min-h-screen transition-colors duration-300 ${dark ? "bg-[#101b17] text-[#f5f0e5]" : "bg-transparent text-[#20352b]"}`} >
       <div className="mx-auto min-h-screen max-w-4xl px-4 pb-10 sm:px-7">
         <header className="flex items-center justify-between py-5">
           <Link href="/" className="flex items-center gap-3" aria-label="سكينة - الرئيسية">
@@ -121,14 +121,14 @@ export default function Home() {
           <p className={`mt-1 text-sm ${dark ? "text-[#aab9ae]" : "text-[#78877d]"}`}>اجعل يومك عامراً بالقرب من الله.</p>
         </section>
 
-        <section className="relative mt-7 overflow-hidden rounded-[2rem] bg-[#174c38] p-7 text-white shadow-lg sm:p-8">
+        <section className="water-glow relative mt-7 overflow-hidden rounded-[2rem] p-7 text-white sm:p-8">
           <div className="pointer-events-none absolute -left-8 -top-12 h-48 w-48 rounded-full border border-[#ffffff18]" />
           <div className="pointer-events-none absolute -left-2 -top-5 h-36 w-36 rounded-full border border-[#ffffff18]" />
           <div className="relative">
             <div className="flex items-center gap-2 text-sm text-[#e7d9ad]"><Icon name="moon" className="h-4 w-4" /><span>صلاتك وطمأنينتك</span></div>
             <h3 className="mt-5 text-2xl font-bold">حافظ على صلاتك</h3>
             <p className="mt-2 max-w-sm text-sm leading-7 text-[#e0eee5]">ابدأ بإعداد عباداتك، وتابع أدواتك اليومية من مكان واحد.</p>
-            <Link href="/worship" className="mt-5 inline-flex rounded-full bg-[#e8d49b] px-5 py-3 text-sm font-bold text-[#234b37] transition hover:bg-[#f3e4b9]">الانتقال إلى العبادات</Link>
+            <Link href="/worship" className="water-gold mt-5 inline-flex rounded-full px-5 py-3 text-sm font-bold transition hover:-translate-y-0.5">الانتقال إلى العبادات</Link>
           </div>
         </section>
 
@@ -142,7 +142,7 @@ export default function Home() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             {sections.map((section) => (
-              <Link key={section.href} href={section.href} className={`rounded-3xl border p-4 text-right transition hover:-translate-y-1 hover:shadow-md ${dark ? "border-[#2c4034] bg-[#19271f]" : "border-[#e9ece5] bg-white shadow-sm"}`}>
+              <Link key={section.href} href={section.href} className={`water-card rounded-3xl p-4 text-right transition hover:-translate-y-1 hover:shadow-lg ${dark ? "!border-[#34483a] !bg-[#19271f]/75" : ""}`}>
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e7efe7] text-2xl text-[#174c38]"><Icon name={section.icon} className="h-6 w-6" /></div>
                 <h4 className="mt-4 text-base font-bold">{section.title}</h4>
                 <p className={`mt-2 text-sm leading-7 ${dark ? "text-[#aab9ae]" : "text-[#849087]"}`}>{section.description}</p>
@@ -152,7 +152,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={`mt-7 rounded-3xl border p-5 ${dark ? "border-[#34483a] bg-[#19271f]" : "border-[#e8e9df] bg-[#f0f2e9]"}`}>
+        <section className={`water-card mt-7 rounded-3xl p-5 ${dark ? "!border-[#34483a] !bg-[#19271f]/75" : ""}`}>
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className={`text-xs ${dark ? "text-[#b6c5b9]" : "text-[#78877d]"}`}>خطوة صغيرة كل يوم</p>
