@@ -50,8 +50,15 @@ run_checks() {
   echo "== TypeScript"
   npx tsc --noEmit || { echo "FAIL: TypeScript"; return 7; }
 
-  echo "== npm run build"
-  npm run build || { echo "FAIL: build"; return 8; }
+  # Termux لا يملك binary أصلي لـSWC، لذا يستخدم البناء عبر webpack/WASM (تحقق من الترجمة فقط،
+  # لا يتحقق من CSS المُنتَج). CI وRender يستخدمان Turbopack عبر npm run build.
+  if [ -n "${TERMUX_VERSION:-}" ]; then
+    echo "== npm run build:webpack (Termux: تحقق من الترجمة فقط)"
+    npm run build:webpack || { echo "FAIL: build"; return 8; }
+  else
+    echo "== npm run build"
+    npm run build || { echo "FAIL: build"; return 8; }
+  fi
 
   echo "== حالة المستودع بعد التحقق (الملفات الناتجة عن البناء مثل .next مستبعدة بـ.gitignore)"
   git status --short
