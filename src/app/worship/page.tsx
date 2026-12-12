@@ -75,7 +75,7 @@ const morning: Dhikr[] = [
     text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ.",
     count: 1,
     source: "سورة البقرة: 255",
-    note: "يمكن فتح المصحف لقراءة الآية كاملة.",
+    note: "آية الكرسي من سورة البقرة.",
   },
   {
     id: "ikhlas",
@@ -325,6 +325,12 @@ export default function WorshipPage() {
           أذكار الصباح والمساء مع عدّاد يومي يُعاد تلقائياً مع بداية يوم جديد، ويحفظ تقدمك على هذا الجهاز.
         </p>
       </header>
+
+      <nav aria-label="أدوات العبادة" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Link href="/prayer" className="water-button rounded-xl px-3 py-3 text-center text-xs font-semibold text-[#174c38]">مواقيت الصلاة والقبلة</Link>
+        <Link href="/tasbeeh" className="water-button rounded-xl px-3 py-3 text-center text-xs font-semibold text-[#174c38]">المسبحة الإلكترونية</Link>
+        <Link href="/deeds" className="water-button rounded-xl px-3 py-3 text-center text-xs font-semibold text-[#174c38]">أعمال الخير</Link>
+      </nav>
 
       <section className="mb-5 rounded-2xl border border-[#dce7d9] bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
