@@ -62,8 +62,8 @@ main .text-xs {
   line-height: 1.7;
 }
 
-main .text-\\[10px\\],
-main .text-\\[11px\\] {
+main [class~="text-[10px]"],
+main [class~="text-[11px]"] {
   font-size: 0.75rem;
   line-height: 1.6;
 }
