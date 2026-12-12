@@ -11,7 +11,7 @@ function serialize(value: CounterState) { return JSON.stringify(value); }
 export default function TasbeehPage() {
   const [state, setState] = useStoredState(KEY, parse, serialize);
   const [target, setTarget] = useState(33);
-  const remaining = Math.max(0, target - (state.count % target || (state.count > 0 && state.count % target === 0 ? target : 0)));
+  const remainder = state.count % target;\n  const remaining = state.count > 0 && remainder === 0 ? 0 : target - remainder;
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-xl px-4 py-8 text-[#1d3027]">
     <Link href="/" className="text-sm font-semibold text-[#68786d]">← العودة إلى الرئيسية</Link>
     <header className="mb-8 mt-8"><p className="text-sm font-medium text-[#8b9b70]">سَكِينَة · ذكرٌ يطمئن القلب</p><h1 className="mt-2 text-3xl font-bold">المسبحة الإلكترونية</h1><p className="mt-2 text-sm leading-7 text-[#68786d]">اختر الذكر واضغط على العدّاد مع كل تسبيحة. يُحفظ العدد على جهازك.</p></header>
