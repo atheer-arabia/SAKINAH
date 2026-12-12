@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useClientValue, useStoredRaw, writeStoredRaw } from "../../lib/browser-state";
 
 type PrayerTimes = {
   Fajr: string;
@@ -27,9 +28,39 @@ type PrayerResponse = {
 
 const PRAYER_CACHE_KEY = "sakina.prayer-times.v1";
 
+type PrayerRecord = {
+  date: string;
+  timings: PrayerTimes;
+  hijriDate: string;
+  gregorianDate: string;
+  timezone: string;
+  methodName: string;
+  method?: string;
+};
+
 function localDateKey() {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+// يُرجع النسخة المحفوظة إن كانت صالحة، وإلا null (تُتجاهل النسخة التالفة).
+function parseCachedPrayer(raw: string | null): PrayerRecord | null {
+  if (!raw) return null;
+  try {
+    const cached = JSON.parse(raw) as Partial<PrayerRecord>;
+    if (typeof cached.date !== "string" || !cached.timings?.Fajr || !cached.timings?.Maghrib) return null;
+    return {
+      date: cached.date,
+      timings: cached.timings,
+      hijriDate: cached.hijriDate ?? "",
+      gregorianDate: cached.gregorianDate ?? "",
+      timezone: cached.timezone ?? "",
+      methodName: cached.methodName ?? "",
+      method: cached.method,
+    };
+  } catch {
+    return null;
+  }
 }
 
 const prayerNames: { key: keyof PrayerTimes; label: string }[] = [
@@ -51,85 +82,89 @@ function qiblaBearing(latitude: number, longitude: number) {
   return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 }
 
+// الساعة بدقة الثانية كقيمة خارجية، لتُحسب الصلاة القادمة من الوقت الحالي دون ضبط حالة داخل effect.
+function subscribeToClock(onTick: () => void) {
+  const timer = window.setInterval(onTick, 1000);
+  return () => window.clearInterval(timer);
+}
+
+function readClockSecond() {
+  return Math.floor(Date.now() / 1000);
+}
+
+function nextPrayerAt(times: PrayerTimes, now: Date) {
+  const upcoming = prayerNames
+    .filter((prayer) => prayer.key !== "Sunrise")
+    .map((prayer) => {
+      const match = times[prayer.key].match(/^(\d{1,2}):(\d{2})/);
+      if (!match) return null;
+      const date = new Date(now);
+      date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+      if (date.getTime() <= now.getTime()) date.setDate(date.getDate() + 1);
+      return { label: prayer.label, time: times[prayer.key].slice(0, 5), date };
+    })
+    .filter((item): item is { label: string; time: string; date: Date } => item !== null)
+    .sort((a, b) => a.date.getTime() - b.date.getTime())[0];
+  if (!upcoming) return null;
+  const secondsLeft = Math.max(0, Math.floor((upcoming.date.getTime() - now.getTime()) / 1000));
+  const hours = Math.floor(secondsLeft / 3600);
+  const minutes = Math.floor((secondsLeft % 3600) / 60);
+  const seconds = secondsLeft % 60;
+  return {
+    label: upcoming.label,
+    time: upcoming.time,
+    remaining: [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":"),
+  };
+}
+
 export default function PrayerPage() {
-  const [method, setMethod] = useState("3");
-  const [times, setTimes] = useState<PrayerTimes | null>(null);
-  const [hijriDate, setHijriDate] = useState("");
-  const [gregorianDate, setGregorianDate] = useState("");
-  const [timezone, setTimezone] = useState("");
-  const [methodName, setMethodName] = useState("");
+  // المواقيت المحفوظة تُعتبر صالحة لهذا اليوم فقط. وتُحسب من التخزين، لا من setState داخل effect.
+  const todayKey = useClientValue(localDateKey, "");
+  const cachedRaw = useStoredRaw(PRAYER_CACHE_KEY);
+  const cachedToday = useMemo(() => {
+    const cached = parseCachedPrayer(cachedRaw);
+    return cached && cached.date === todayKey ? cached : null;
+  }, [cachedRaw, todayKey]);
+  // نتيجة الجلب في هذه الجلسة، وهي تُكتب أيضاً في التخزين.
+  const [fetched, setFetched] = useState<PrayerRecord | null>(null);
+  const record = fetched ?? cachedToday;
+  const times = record?.timings ?? null;
+  const hijriDate = record?.hijriDate ?? "";
+  const gregorianDate = record?.gregorianDate ?? "";
+  const timezone = record?.timezone ?? "";
+  const methodName = record?.methodName ?? "";
+  const [methodChoice, setMethodChoice] = useState<string | null>(null);
+  const method = methodChoice ?? cachedToday?.method ?? "3";
   const [bearing, setBearing] = useState<number | null>(null);
   const [heading, setHeading] = useState<number | null>(null);
   const [compassStatus, setCompassStatus] = useState("لم يتم تشغيل البوصلة بعد");
   const [compassEnabled, setCompassEnabled] = useState(false);
-  const [locationLabel, setLocationLabel] = useState("");
+  const [locationNote, setLocationNote] = useState<string | null>(null);
+  const locationLabel = locationNote ?? (cachedToday ? "مواقيت محفوظة لهذا اليوم على هذا الجهاز" : "");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [notificationEnabled, setNotificationEnabled] = useState(false);
-  const [nextPrayer, setNextPrayer] = useState<{ label: string; time: string; remaining: string } | null>(null);
+  // لا تُعرض الصلاة القادمة إلا مع مواقيت صالحة لهذا اليوم.
+  const clockSecond = useSyncExternalStore(subscribeToClock, readClockSecond, () => 0);
+  const visibleNext = useMemo(
+    () => (times ? nextPrayerAt(times, new Date(clockSecond * 1000)) : null),
+    [times, clockSecond],
+  );
+  const lastNotifiedRef = useRef("");
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(PRAYER_CACHE_KEY);
-      if (!raw) return;
-      const cached = JSON.parse(raw) as { date?: string; timings?: PrayerTimes; hijriDate?: string; gregorianDate?: string; timezone?: string; methodName?: string; method?: string };
-      if (cached.date !== localDateKey() || !cached.timings?.Fajr || !cached.timings?.Maghrib) return;
-      setTimes(cached.timings);
-      setHijriDate(cached.hijriDate ?? "");
-      setGregorianDate(cached.gregorianDate ?? "");
-      setTimezone(cached.timezone ?? "");
-      setMethodName(cached.methodName ?? "");
-      if (cached.method) setMethod(cached.method);
-      setLocationLabel("مواقيت محفوظة لهذا اليوم على هذا الجهاز");
-    } catch {
-      // تجاهل النسخة المحلية غير الصالحة.
+    if (!times || !notificationEnabled) return;
+    const now = new Date(clockSecond * 1000);
+    const currentPrayer = prayerNames.find((prayer) =>
+      prayer.key !== "Sunrise" &&
+      times[prayer.key].slice(0, 5) === `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
+    );
+    const currentKey = currentPrayer ? `${now.toDateString()}-${currentPrayer.key}` : "";
+    if (currentPrayer && Notification.permission === "granted" && lastNotifiedRef.current !== currentKey) {
+      new Notification(`حان الآن وقت صلاة ${currentPrayer.label}`, { body: "حافظ على صلاتك، جعلها الله قرة عينك." });
+      lastNotifiedRef.current = currentKey;
     }
-  }, []);
-
-  useEffect(() => {
-    if (!times) {
-      setNextPrayer(null);
-      return;
-    }
-    let lastNotified = "";
-    const update = () => {
-      const now = new Date();
-      const upcoming = prayerNames
-        .filter((prayer) => prayer.key !== "Sunrise")
-        .map((prayer) => {
-          const match = times[prayer.key].match(/^(\d{1,2}):(\d{2})/);
-          if (!match) return null;
-          const date = new Date(now);
-          date.setHours(Number(match[1]), Number(match[2]), 0, 0);
-          if (date.getTime() <= now.getTime()) date.setDate(date.getDate() + 1);
-          return { label: prayer.label, time: times[prayer.key].slice(0, 5), date, key: prayer.key };
-        })
-        .filter((item): item is { label: string; time: string; date: Date; key: keyof PrayerTimes } => item !== null)
-        .sort((a, b) => a.date.getTime() - b.date.getTime())[0];
-      if (!upcoming) return;
-      const secondsLeft = Math.max(0, Math.floor((upcoming.date.getTime() - now.getTime()) / 1000));
-      const hours = Math.floor(secondsLeft / 3600);
-      const minutes = Math.floor((secondsLeft % 3600) / 60);
-      const seconds = secondsLeft % 60;
-      setNextPrayer({
-        label: upcoming.label,
-        time: upcoming.time,
-        remaining: [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":"),
-      });
-      const currentPrayer = prayerNames.find((prayer) =>
-        prayer.key !== "Sunrise" &&
-        times[prayer.key].slice(0, 5) === `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
-      );
-      const currentKey = currentPrayer ? `${now.toDateString()}-${currentPrayer.key}` : "";
-      if (notificationEnabled && currentPrayer && Notification.permission === "granted" && lastNotified !== currentKey) {
-        new Notification(`حان الآن وقت صلاة ${currentPrayer.label}`, { body: "حافظ على صلاتك، جعلها الله قرة عينك." });
-        lastNotified = currentKey;
-      }
-    };
-    update();
-    const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
-  }, [times, notificationEnabled]);
+  }, [clockSecond, times, notificationEnabled]);
 
   async function enablePrayerNotifications() {
     if (!("Notification" in window)) {
@@ -204,27 +239,29 @@ export default function PrayerPage() {
       const nextGregorianDate = json.data.date?.readable ?? "";
       const nextTimezone = json.data.meta?.timezone ?? "";
       const nextMethodName = json.data.meta?.method?.name ?? "";
-      setTimes(json.data.timings);
-      setGregorianDate(nextGregorianDate);
-      setHijriDate(nextHijriDate);
-      setTimezone(nextTimezone);
-      setMethodName(nextMethodName);
-      try {
-        localStorage.setItem(PRAYER_CACHE_KEY, JSON.stringify({
-          date: localDateKey(),
-          timings: json.data.timings,
-          hijriDate: nextHijriDate,
-          gregorianDate: nextGregorianDate,
-          timezone: nextTimezone,
-          methodName: nextMethodName,
-          method,
-          savedAt: new Date().toISOString(),
-        }));
-      } catch {
-        // تبقى المواقيت متاحة في الصفحة الحالية حتى إن تعذر التخزين.
-      }
+      const date = localDateKey();
+      setFetched({
+        date,
+        timings: json.data.timings,
+        hijriDate: nextHijriDate,
+        gregorianDate: nextGregorianDate,
+        timezone: nextTimezone,
+        methodName: nextMethodName,
+        method,
+      });
+      // إن تعذّر التخزين تبقى المواقيت ظاهرة في الصفحة الحالية، لأن النتيجة محفوظة في `fetched`.
+      writeStoredRaw(PRAYER_CACHE_KEY, JSON.stringify({
+        date,
+        timings: json.data.timings,
+        hijriDate: nextHijriDate,
+        gregorianDate: nextGregorianDate,
+        timezone: nextTimezone,
+        methodName: nextMethodName,
+        method,
+        savedAt: new Date().toISOString(),
+      }));
       setBearing(qiblaBearing(latitude, longitude));
-      setLocationLabel("الموقع الذي سمحت للتطبيق باستخدامه");
+      setLocationNote("الموقع الذي سمحت للتطبيق باستخدامه");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "حدث خطأ غير متوقع.");
     } finally {
@@ -268,7 +305,7 @@ export default function PrayerPage() {
 
       <section className="rounded-3xl border border-[#e1e9df] bg-white p-5 shadow-sm">
         <label htmlFor="calculation-method" className="mb-2 block text-sm font-semibold">طريقة حساب المواقيت</label>
-        <select id="calculation-method" value={method} onChange={(event) => setMethod(event.target.value)} className="w-full rounded-xl border border-[#dce5d9] bg-white p-3 text-sm text-[#24372d]">
+        <select id="calculation-method" value={method} onChange={(event) => setMethodChoice(event.target.value)} className="w-full rounded-xl border border-[#dce5d9] bg-white p-3 text-sm text-[#24372d]">
           <option value="3">رابطة العالم الإسلامي</option>
           <option value="4">أم القرى</option>
           <option value="5">الهيئة المصرية العامة للمساحة</option>
@@ -279,6 +316,7 @@ export default function PrayerPage() {
         <button type="button" onClick={detectLocation} disabled={loading} className="mt-4 w-full rounded-xl bg-[#315c43] px-4 py-3 font-semibold text-white transition hover:bg-[#244a34] disabled:opacity-60">
           {loading ? "جارٍ تحديد الموقع وجلب البيانات..." : times ? "تحديث الموقع والمواقيت" : "تحديد موقعي وعرض المواقيت"}
         </button>
+        {locationLabel && <p className="mt-2 text-xs leading-6 text-[#718176]">{locationLabel}</p>}
         {error && <p role="alert" className="mt-3 rounded-xl bg-[#fff1ed] p-3 text-sm leading-6 text-[#9b4434]">{error}</p>}
       </section>
 
@@ -288,12 +326,12 @@ export default function PrayerPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-[#718176]">الصلاة القادمة</p>
-                <h2 className="mt-1 text-2xl font-bold text-[#315c43]">{nextPrayer?.label ?? "—"}</h2>
-                <p className="mt-1 text-sm text-[#718176]">موعدها {nextPrayer?.time ?? "—"}</p>
+                <h2 className="mt-1 text-2xl font-bold text-[#315c43]">{visibleNext?.label ?? "—"}</h2>
+                <p className="mt-1 text-sm text-[#718176]">موعدها {visibleNext?.time ?? "—"}</p>
               </div>
               <div className="rounded-2xl bg-white px-4 py-3 text-center">
                 <p className="text-xs text-[#849187]">الوقت المتبقي</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-[#315c43]">{nextPrayer?.remaining ?? "--:--:--"}</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-[#315c43]">{visibleNext?.remaining ?? "--:--:--"}</p>
               </div>
             </div>
             <button type="button" onClick={enablePrayerNotifications} disabled={notificationEnabled} className="mt-4 w-full rounded-xl border border-[#b9cdb7] bg-white px-4 py-3 text-sm font-semibold text-[#315c43] transition hover:bg-[#edf3eb] disabled:opacity-60">

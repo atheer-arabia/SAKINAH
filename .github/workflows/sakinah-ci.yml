@@ -1,0 +1,140 @@
+name: SAKINAH CI
+
+on:
+  push:
+    branches:
+      - feature/memorization-dashboard-v2
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sakinah-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Tests, full lint, typecheck, and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: ESLint on the entire project
+        run: npm run lint
+
+      - name: TypeScript
+        run: npx tsc --noEmit
+
+      - name: Production build
+        run: npm run build
+
+      - name: Verify Tailwind utilities are compiled into the CSS
+        run: |
+          css_files=$(find .next/static -name '*.css')
+          if [ -z "$css_files" ]; then echo "No CSS emitted"; exit 1; fi
+          cat $css_files > /tmp/sakinah-built.css
+          if grep -q '@tailwind' /tmp/sakinah-built.css; then echo "Raw @tailwind directive left in CSS"; exit 1; fi
+          for cls in flex rounded-2xl; do
+            if ! grep -Eq "\.${cls}[ ]*\{" /tmp/sakinah-built.css; then echo "Missing utility class .${cls}"; exit 1; fi
+          done
+          echo "Tailwind utilities present"
+
+      - name: Render home page in Chromium and check styling
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.55.0
+          cd "$GITHUB_WORKSPACE"
+          npm start -- -p 3000 > /tmp/sakinah-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && break; sleep 1; done
+          cat > /tmp/pw/check.mjs <<'EOF'
+          import { chromium } from "playwright";
+          const base = "http://localhost:3000";
+          const routes = ["/", "/quran", "/quran/review", "/quran/test", "/quran/progress", "/worship", "/journey", "/knowledge", "/prayer", "/backup"];
+          // أخطاء الـhydration وأخطاء React الدنيا تُعد فشلاً. أخطاء الشبكة والتحذيرات تُطبع فقط.
+          const fatalPattern = /hydrat|Minified React error|did not match|Text content does not match/i;
+          const browser = await chromium.launch({ channel: "chrome" });
+          const failures = [];
+          const notes = [];
+          for (const route of routes) {
+            const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+            const problems = [];
+            page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+            page.on("console", (m) => { if (m.type() === "error") problems.push(`console.error: ${m.text()}`); });
+            const response = await page.goto(base + route, { waitUntil: "networkidle" });
+            if (!response || response.status() >= 400) failures.push(`${route}: HTTP ${response?.status()}`);
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+            if (overflow) notes.push(`${route}: horizontal page scroll at 390px`);
+            const fatal = problems.filter((p) => p.startsWith("pageerror") || fatalPattern.test(p));
+            const other = problems.filter((p) => !fatal.includes(p));
+            if (other.length) notes.push(`${route} (non-fatal): ${other.join(" | ")}`);
+            if (fatal.length) failures.push(`${route}: ${fatal.join(" | ")}`);
+            if (route === "/") {
+              const result = await page.evaluate(() => {
+                const links = [...document.querySelectorAll("a")].filter((a) => /\/(quran|worship|knowledge|journey)$/.test(a.getAttribute("href") || ""));
+                const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
+                return {
+                  sectionLinks: links.length,
+                  direction: getComputedStyle(document.documentElement).direction,
+                  hasFlex: all.some((cs) => cs.display === "flex"),
+                  hasRoundedCard: all.some((cs) => parseFloat(cs.borderTopLeftRadius) >= 12),
+                };
+              });
+              await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
+              console.log(JSON.stringify(result));
+              if (!(result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
+                failures.push("/: home styling check failed");
+              }
+            }
+            await page.close();
+          }
+          // تفاعل حقيقي: الحفظ يجب أن يبقى بعد إعادة التحميل، وهذا ما تغيّر بعد إزالة قواعد الـeffects.
+          const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+          const page = await ctx.newPage();
+          await page.goto(base + "/journey", { waitUntil: "networkidle" });
+          const goal = page.getByRole("checkbox").first();
+          await goal.waitFor();
+          await goal.click();
+          await page.reload({ waitUntil: "networkidle" });
+          const goalAfter = await page.getByRole("checkbox").first().getAttribute("aria-checked");
+          if (goalAfter !== "true") failures.push(`/journey: goal not persisted after reload (aria-checked=${goalAfter})`);
+          await page.goto(base + "/worship", { waitUntil: "networkidle" });
+          const tasbih = page.getByRole("button", { name: /تسبيح · 0 \/ 1/ }).first();
+          await tasbih.waitFor();
+          await tasbih.click();
+          await page.reload({ waitUntil: "networkidle" });
+          const completed = await page.getByText("اكتمل").count();
+          if (completed < 1) failures.push("/worship: completed dhikr not persisted after reload");
+          await ctx.close();
+          await browser.close();
+          if (notes.length) console.log(notes.join("\n"));
+          if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
+          console.log(`Checked ${routes.length} routes: no page errors or hydration mismatches. Home styling check passed.`);
+          EOF
+          node /tmp/pw/check.mjs
+
+      - name: Upload home page screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-390-screenshot
+          path: /tmp/pw/home-390.png
+          if-no-files-found: warn

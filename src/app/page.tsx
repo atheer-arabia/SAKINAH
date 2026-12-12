@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useClientValue, useStoredState } from "../lib/browser-state";
 
 const sections = [
   { href: "/quran", title: "القرآن الكريم", description: "المصحف والتفسير والتلاوة والحفظ", icon: "۞", tone: "green" },
@@ -17,40 +18,50 @@ const madhhabNames: Record<string, string> = {
   hanbali: "الحنبلي",
 };
 
+type Madhhab = "hanafi" | "maliki" | "shafii" | "hanbali";
+type Preferences = { dark: boolean; madhhab: Madhhab };
+
+const PREFERENCES_KEY = "sakina.preferences.v1";
+const MADHHABS: readonly string[] = ["hanafi", "maliki", "shafii", "hanbali"];
+const DEFAULT_PREFERENCES: Preferences = { dark: false, madhhab: "shafii" };
+
+function parsePreferences(raw: string | null): Preferences {
+  if (!raw) return DEFAULT_PREFERENCES;
+  try {
+    const saved = JSON.parse(raw);
+    return {
+      dark: typeof saved?.dark === "boolean" ? saved.dark : DEFAULT_PREFERENCES.dark,
+      madhhab: MADHHABS.includes(saved?.madhhab) ? (saved.madhhab as Madhhab) : DEFAULT_PREFERENCES.madhhab,
+    };
+  } catch (error) {
+    console.error("تعذر تحميل إعدادات سكينة:", error);
+    return DEFAULT_PREFERENCES;
+  }
+}
+
+function serializePreferences(value: Preferences): string {
+  return JSON.stringify(value);
+}
+
+function formatToday(): string {
+  return new Intl.DateTimeFormat("ar", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric",
+  }).format(new Date());
+}
+
 export default function Home() {
-  const [dark, setDark] = useState(false);
-  const [date, setDate] = useState("");
+  const [preferences, setPreferences] = useStoredState(PREFERENCES_KEY, parsePreferences, serializePreferences);
+  const { dark, madhhab } = preferences;
+  const date = useClientValue(formatToday, "");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [madhhab, setMadhhab] = useState("shafii");
-  const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("sakina.preferences.v1");
-      if (saved) {
-        const preferences = JSON.parse(saved);
-        if (typeof preferences.dark === "boolean") setDark(preferences.dark);
-        if (["hanafi", "maliki", "shafii", "hanbali"].includes(preferences.madhhab)) {
-          setMadhhab(preferences.madhhab);
-        }
-      }
-    } catch (error) {
-      console.error("تعذر تحميل إعدادات سكينة:", error);
-    }
-    setDate(new Intl.DateTimeFormat("ar", {
-      weekday: "long", day: "numeric", month: "long", year: "numeric",
-    }).format(new Date()));
-    setLoaded(true);
-  }, []);
+  function setDark(value: boolean) {
+    setPreferences((current) => ({ ...current, dark: value }));
+  }
 
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem("sakina.preferences.v1", JSON.stringify({ dark, madhhab }));
-    } catch (error) {
-      console.error("تعذر حفظ إعدادات سكينة:", error);
-    }
-  }, [dark, madhhab, loaded]);
+  function setMadhhab(value: Madhhab) {
+    setPreferences((current) => ({ ...current, madhhab: value }));
+  }
 
   return (
     <main dir="rtl" className={`min-h-screen transition-colors duration-300 ${dark ? "bg-[#101b17] text-[#f5f0e5]" : "bg-[#f7f8f3] text-[#20352b]"}`} style={{ fontFamily: "Arial, sans-serif" }}>
@@ -76,7 +87,7 @@ export default function Home() {
               <button onClick={() => setSettingsOpen(false)} className="text-sm text-[#b28d43]">إغلاق</button>
             </div>
             <label htmlFor="madhhab" className="mb-2 block text-sm font-semibold">المذهب الفقهي المفضّل</label>
-            <select id="madhhab" value={madhhab} onChange={(event) => setMadhhab(event.target.value)} className="w-full rounded-xl border border-[#dfe5dc] bg-white p-3 text-[#20352b]">
+            <select id="madhhab" value={madhhab} onChange={(event) => setMadhhab(event.target.value as Madhhab)} className="w-full rounded-xl border border-[#dfe5dc] bg-white p-3 text-[#20352b]">
               <option value="hanafi">المذهب الحنفي</option>
               <option value="maliki">المذهب المالكي</option>
               <option value="shafii">المذهب الشافعي</option>

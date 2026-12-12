@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { readStoredRaw, useClientValue, useStoredRaw, useStoredState, writeStoredRaw } from "../../lib/browser-state";
 
 type ReadingPosition = { surah: number; ayah: number };
 type GoalState = { quran: boolean; adhkar: boolean; learning: boolean; prayer: boolean };
@@ -12,6 +13,11 @@ type AdhkarHistory = Record<string, { morning?: boolean; evening?: boolean }>;
 type ReviewHistory = Record<string, number>;
 type ReviewDetailHistory = Record<string, string[]>;
 type RecoveryState = Record<string, boolean>;
+
+function isDueReview(item: unknown, todayKey: string): boolean {
+  if (!item || typeof item !== "object" || !("dueDate" in item)) return false;
+  return typeof item.dueDate === "string" && item.dueDate <= todayKey;
+}
 
 const LAST_READ_KEY = "sakina.quran.lastread.v1";
 const BOOKMARK_KEY = "sakina.quran.bookmark.v1";
@@ -48,10 +54,44 @@ const goalItems: { key: keyof GoalState; title: string; description: string; hre
 
 const emptyGoals: GoalState = { quran: false, adhkar: false, prayer: false, learning: false };
 
-function readPosition(key: string): ReadingPosition | null {
+const ADHKAR_MORNING_KEY = "sakina.adhkar.morning.v1.daily";
+const ADHKAR_EVENING_KEY = "sakina.adhkar.evening.v1.daily";
+const REVIEW_HISTORY_KEY = "sakina.quran.review-history.v1";
+const ADHKAR_TARGETS: Record<string, number> = { kursi: 1, ikhlas: 3, falaq: 3, nas: 3, sayyid: 1, raditu: 3, subhan: 100 };
+
+type GoalsRecord = { date: string; goals: Partial<GoalState> };
+type RecoveryRecord = { date: string; items: RecoveryState };
+
+function localDayKey(): string {
+  return new Date().toLocaleDateString("en-CA");
+}
+
+function longTodayLabel(): string {
+  return new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+}
+
+function serializeJson<T>(value: T): string {
+  return JSON.stringify(value);
+}
+
+// كائن JSON صالح، أو كائن فارغ عند غياب البيانات أو تلفها أو كونها مصفوفة.
+function plainObject<T extends object = Record<string, unknown>>(raw: string | null): T {
+  if (!raw) return {} as T;
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as T) : ({} as T);
+  } catch {
+    return {} as T;
+  }
+}
+
+function isReadKey(key: unknown): key is string {
+  return typeof key === "string" && /^\d{1,3}:\d{1,3}$/.test(key);
+}
+
+function parsePosition(raw: string | null): ReadingPosition | null {
+  if (!raw) return null;
+  try {
     const value = JSON.parse(raw);
     if (Number.isInteger(value.surah) && value.surah >= 1 && value.surah <= 114 && Number.isInteger(value.ayah) && value.ayah >= 1) {
       return { surah: value.surah, ayah: value.ayah };
@@ -60,137 +100,165 @@ function readPosition(key: string): ReadingPosition | null {
   return null;
 }
 
+function parseHistory(raw: string | null): DayRecord[] {
+  if (!raw) return [];
+  try {
+    const saved = JSON.parse(raw);
+    return Array.isArray(saved) ? saved.filter((item) => item && typeof item.date === "string" && item.goals) : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseGoalsRecord(raw: string | null): GoalsRecord | null {
+  if (!raw) return null;
+  try {
+    const saved = JSON.parse(raw);
+    return saved && typeof saved.date === "string" ? { date: saved.date, goals: saved.goals ?? {} } : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseRecoveryRecord(raw: string | null): RecoveryRecord | null {
+  if (!raw) return null;
+  try {
+    const saved = JSON.parse(raw);
+    return saved && typeof saved.date === "string" && saved.items && typeof saved.items === "object"
+      ? { date: saved.date, items: saved.items }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function goalsForDay(record: GoalsRecord | null, dayKey: string): GoalState {
+  return record && record.date === dayKey ? { ...emptyGoals, ...record.goals } : emptyGoals;
+}
+
+function recoveryForDay(record: RecoveryRecord | null, dayKey: string): RecoveryState {
+  return record && record.date === dayKey ? record.items : {};
+}
+
+function upsertDay(history: DayRecord[], dayKey: string, goals: GoalState): DayRecord[] {
+  return [...history.filter((item) => item.date !== dayKey), { date: dayKey, goals }]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-90);
+}
+
+// يُستخدم لسجل القراءة وسجل المراجعة معاً: تواريخ YYYY-MM-DD ومواضع surah:ayah بلا تكرار.
+function deriveDayKeyDetails(raw: string | null): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.entries(plainObject(raw))
+      .filter(([date, keys]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Array.isArray(keys))
+      .map(([date, keys]): [string, string[]] => [date, [...new Set((keys as unknown[]).filter(isReadKey))]])
+  );
+}
+
+function deriveReviewHistory(raw: string | null): ReviewHistory {
+  return Object.fromEntries(
+    Object.entries(plainObject(raw))
+      .filter(([date, count]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Number(count)))
+      .map(([date, count]): [string, number] => [date, Number(count)])
+  );
+}
+
+function deriveQuranStats(readingRaw: string | null, memorizationRaw: string | null, scheduleRaw: string | null, dayKey: string) {
+  const readingLog = plainObject(readingRaw);
+  const todayReads: unknown[] = Array.isArray(readingLog[dayKey]) ? (readingLog[dayKey] as unknown[]) : [];
+  const memorized = Object.values(plainObject(memorizationRaw)).filter((status) => status === "memorized").length;
+  const dueReviews = Object.values(plainObject(scheduleRaw)).filter((item) => isDueReview(item, dayKey)).length;
+  return { readToday: new Set(todayReads).size, memorized, dueReviews };
+}
+
+function adhkarCountsFor(raw: string | null, dayKey: string): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const saved = JSON.parse(raw);
+    return saved?.date === dayKey && saved.counts ? saved.counts : {};
+  } catch {
+    return {};
+  }
+}
+
+function completedAdhkar(values: Record<string, number>): number {
+  return Object.entries(ADHKAR_TARGETS).filter(([id, target]) => (values[id] || 0) >= target).length;
+}
+
+function adhkarDoneFor(morningRaw: string | null, eveningRaw: string | null, dayKey: string): number {
+  return Math.max(
+    completedAdhkar(adhkarCountsFor(morningRaw, dayKey)),
+    completedAdhkar(adhkarCountsFor(eveningRaw, dayKey)),
+  );
+}
+
 export default function JourneyPage() {
-  const [lastRead, setLastRead] = useState<ReadingPosition | null>(null);
-  const [bookmark, setBookmark] = useState<ReadingPosition | null>(null);
-  const [adhkarDone, setAdhkarDone] = useState(0);
-  const [quranStats, setQuranStats] = useState({ readToday: 0, memorized: 0, dueReviews: 0 });
-  const [readingHistory, setReadingHistory] = useState<ReadingHistory>({});
-  const [readingDetailHistory, setReadingDetailHistory] = useState<ReadingDetailHistory>({});
-  const [adhkarHistory, setAdhkarHistory] = useState<AdhkarHistory>({});
-  const [reviewHistory, setReviewHistory] = useState<ReviewHistory>({});
-  const [reviewDetailHistory, setReviewDetailHistory] = useState<ReviewDetailHistory>({});
-  const [goals, setGoals] = useState<GoalState>(emptyGoals);
-  const [dateLabel, setDateLabel] = useState("");
-  const [loaded, setLoaded] = useState(false);
-  const [history, setHistory] = useState<DayRecord[]>([]);
-  const [recovery, setRecovery] = useState<RecoveryState>({});
+  const todayKey = useClientValue(localDayKey, "");
+  const dateLabel = useClientValue(longTodayLabel, "");
+  const currentDate = useMemo(() => (todayKey ? new Date(`${todayKey}T12:00:00`) : null), [todayKey]);
+
+  const lastReadRaw = useStoredRaw(LAST_READ_KEY);
+  const bookmarkRaw = useStoredRaw(BOOKMARK_KEY);
+  const readingLogRaw = useStoredRaw(READING_LOG_KEY);
+  const memorizationRaw = useStoredRaw(MEMORIZATION_KEY);
+  const reviewScheduleRaw = useStoredRaw(REVIEW_SCHEDULE_KEY);
+  const adhkarHistoryRaw = useStoredRaw(ADHKAR_HISTORY_KEY);
+  const reviewHistoryRaw = useStoredRaw(REVIEW_HISTORY_KEY);
+  const reviewDetailsRaw = useStoredRaw(REVIEW_DETAILS_KEY);
+  const morningAdhkarRaw = useStoredRaw(ADHKAR_MORNING_KEY);
+  const eveningAdhkarRaw = useStoredRaw(ADHKAR_EVENING_KEY);
+  const [goalsRecord, setGoalsRecord] = useStoredState(GOALS_KEY, parseGoalsRecord, serializeJson);
+  const [history, setHistory] = useStoredState(HISTORY_KEY, parseHistory, serializeJson);
+  const [recoveryRecord, setRecoveryRecord] = useStoredState(RECOVERY_KEY, parseRecoveryRecord, serializeJson);
   const [selectedActivityDate, setSelectedActivityDate] = useState("");
 
-  useEffect(() => {
-    setLastRead(readPosition(LAST_READ_KEY));
-    setBookmark(readPosition(BOOKMARK_KEY));
-    try {
-      const todayKey = new Date().toLocaleDateString("en-CA");
-      const readingLog = JSON.parse(localStorage.getItem(READING_LOG_KEY) || "{}");
-      const safeReadingLog = readingLog && typeof readingLog === "object" && !Array.isArray(readingLog) ? readingLog : {};
-      const validReadingEntries = Object.entries(safeReadingLog).filter(([date, keys]) =>
-        /^\d{4}-\d{2}-\d{2}$/.test(date) && Array.isArray(keys)
-      );
-      const readingDetails: ReadingDetailHistory = Object.fromEntries(
-        validReadingEntries.map(([date, keys]) => [
-          date,
-          [...new Set((keys as unknown[]).filter((key): key is string =>
-            typeof key === "string" && /^\d{1,3}:\d{1,3}$/.test(key)
-          ))],
-        ])
-      );
-      const readingCounts = Object.fromEntries(Object.entries(readingDetails).map(([date, keys]) => [date, keys.length]));
-      setReadingDetailHistory(readingDetails);
-      setReadingHistory(readingCounts);
-      const memorization = JSON.parse(localStorage.getItem(MEMORIZATION_KEY) || "{}");
-      const reviewSchedule = JSON.parse(localStorage.getItem(REVIEW_SCHEDULE_KEY) || "{}");
-      const savedAdhkarHistory = JSON.parse(localStorage.getItem(ADHKAR_HISTORY_KEY) || "{}");
-      const safeAdhkarHistory = savedAdhkarHistory && typeof savedAdhkarHistory === "object" && !Array.isArray(savedAdhkarHistory) ? savedAdhkarHistory : {};
-      setAdhkarHistory(safeAdhkarHistory);
-      const savedReviewHistory = JSON.parse(localStorage.getItem("sakina.quran.review-history.v1") || "{}");
-      const safeReviewHistory = savedReviewHistory && typeof savedReviewHistory === "object" && !Array.isArray(savedReviewHistory) ? savedReviewHistory : {};
-      const reviewCounts: ReviewHistory = Object.fromEntries(
-        Object.entries(safeReviewHistory).filter(([date, count]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Number(count))).map(([date, count]) => [date, Number(count)])
-      );
-      setReviewHistory(reviewCounts);
-      const savedReviewDetails = JSON.parse(localStorage.getItem(REVIEW_DETAILS_KEY) || "{}");
-      const safeReviewDetails = savedReviewDetails && typeof savedReviewDetails === "object" && !Array.isArray(savedReviewDetails) ? savedReviewDetails : {};
-      const reviewDetails: ReviewDetailHistory = Object.fromEntries(
-        Object.entries(safeReviewDetails)
-          .filter(([date, keys]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Array.isArray(keys))
-          .map(([date, keys]) => [
-            date,
-            [...new Set((keys as unknown[]).filter((key): key is string => typeof key === "string" && /^\d{1,3}:\d{1,3}$/.test(key)))],
-          ])
-      );
-      setReviewDetailHistory(reviewDetails);
-      const todayReads = Array.isArray(readingLog?.[todayKey]) ? readingLog[todayKey] : [];
-      const memorized = Object.values(memorization && typeof memorization === "object" ? memorization : {}).filter((status) => status === "memorized").length;
-      const dueReviews = Object.values(reviewSchedule && typeof reviewSchedule === "object" ? reviewSchedule : {}).filter((item: any) => item && typeof item.dueDate === "string" && item.dueDate <= todayKey).length;
-      setQuranStats({ readToday: new Set(todayReads).size, memorized, dueReviews });
-    } catch {
-      setQuranStats({ readToday: 0, memorized: 0, dueReviews: 0 });
-    }
-    try {
-      const today = new Date();
-      const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      const morningSaved = JSON.parse(localStorage.getItem("sakina.adhkar.morning.v1.daily") || "null");
-      const eveningSaved = JSON.parse(localStorage.getItem("sakina.adhkar.evening.v1.daily") || "null");
-      const morning = morningSaved?.date === dateKey ? morningSaved.counts || {} : {};
-      const evening = eveningSaved?.date === dateKey ? eveningSaved.counts || {} : {};
-      const completedCount = (values: Record<string, number>) => {
-        const targets: Record<string, number> = { kursi: 1, ikhlas: 3, falaq: 3, nas: 3, sayyid: 1, raditu: 3, subhan: 100 };
-        return Object.entries(targets).filter(([id, target]) => (values[id] || 0) >= target).length;
-      };
-      setAdhkarDone(Math.max(completedCount(morning), completedCount(evening)));
-    } catch {
-      setAdhkarDone(0);
-    }
-    try {
-      const savedHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-      if (Array.isArray(savedHistory)) setHistory(savedHistory.filter((item) => item && typeof item.date === "string" && item.goals));
-      const savedRecovery = JSON.parse(localStorage.getItem(RECOVERY_KEY) || "null");
-      if (savedRecovery && savedRecovery.date === new Date().toLocaleDateString("en-CA") && savedRecovery.items && typeof savedRecovery.items === "object") setRecovery(savedRecovery.items);
-    } catch { /* تجاهل السجل غير الصالح */ }
-    try {
-      const saved = JSON.parse(localStorage.getItem(GOALS_KEY) || "null");
-      if (saved && saved.date === new Date().toLocaleDateString("en-CA")) {
-        setGoals({ ...emptyGoals, ...saved.goals });
-      }
-    } catch { /* تجاهل الإعدادات غير الصالحة */ }
-    setDateLabel(new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()));
-    setLoaded(true);
-  }, []);
+  const lastRead = useMemo(() => parsePosition(lastReadRaw), [lastReadRaw]);
+  const bookmark = useMemo(() => parsePosition(bookmarkRaw), [bookmarkRaw]);
+  const readingDetailHistory = useMemo(() => deriveDayKeyDetails(readingLogRaw), [readingLogRaw]);
+  const readingHistory = useMemo<ReadingHistory>(
+    () => Object.fromEntries(Object.entries(readingDetailHistory).map(([date, keys]) => [date, keys.length])),
+    [readingDetailHistory],
+  );
+  const adhkarHistory = useMemo(() => plainObject<AdhkarHistory>(adhkarHistoryRaw), [adhkarHistoryRaw]);
+  const reviewHistory = useMemo(() => deriveReviewHistory(reviewHistoryRaw), [reviewHistoryRaw]);
+  const reviewDetailHistory = useMemo<ReviewDetailHistory>(() => deriveDayKeyDetails(reviewDetailsRaw), [reviewDetailsRaw]);
+  const quranStats = useMemo(
+    () => deriveQuranStats(readingLogRaw, memorizationRaw, reviewScheduleRaw, todayKey),
+    [readingLogRaw, memorizationRaw, reviewScheduleRaw, todayKey],
+  );
+  const adhkarDone = useMemo(
+    () => adhkarDoneFor(morningAdhkarRaw, eveningAdhkarRaw, todayKey),
+    [morningAdhkarRaw, eveningAdhkarRaw, todayKey],
+  );
+  const goals = useMemo(() => goalsForDay(goalsRecord, todayKey), [goalsRecord, todayKey]);
+  const recovery = useMemo(() => recoveryForDay(recoveryRecord, todayKey), [recoveryRecord, todayKey]);
 
+  // فتح الصفحة يسجّل يوم اليوم في السجل (كما كان قبل هذا الإصلاح)، دون تعديل حالة React داخل المؤثر.
   useEffect(() => {
-    if (!loaded) return;
-    const todayKey = new Date().toLocaleDateString("en-CA");
-    try {
-      localStorage.setItem(GOALS_KEY, JSON.stringify({ date: todayKey, goals }));
-      const nextHistory = [...history.filter((item) => item.date !== todayKey), { date: todayKey, goals }].sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
-      setHistory(nextHistory);
-    } catch { /* تبقى الأهداف في الذاكرة الحالية */ }
-  }, [goals, loaded]);
+    if (!todayKey) return;
+    const savedGoals = goalsForDay(parseGoalsRecord(readStoredRaw(GOALS_KEY)), todayKey);
+    writeStoredRaw(GOALS_KEY, serializeJson({ date: todayKey, goals: savedGoals }));
+    writeStoredRaw(HISTORY_KEY, serializeJson(upsertDay(parseHistory(readStoredRaw(HISTORY_KEY)), todayKey, savedGoals)));
+  }, [todayKey]);
 
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem(RECOVERY_KEY, JSON.stringify({ date: new Date().toLocaleDateString("en-CA"), items: recovery }));
-    } catch { /* تبقى قائمة التعويض في الذاكرة الحالية */ }
-  }, [recovery, loaded]);
 
   const lastSevenDays = useMemo(() => {
+    if (!currentDate) return [];
     const records = new Map(history.map((item) => [item.date, item]));
     return Array.from({ length: 7 }, (_, index) => {
-      const day = new Date();
+      const day = new Date(currentDate);
       day.setDate(day.getDate() - (6 - index));
       const key = day.toLocaleDateString("en-CA");
       const record = records.get(key);
       const count = record ? goalItems.filter((goal) => record.goals[goal.key]).length : 0;
       return { key, label: new Intl.DateTimeFormat("ar", { weekday: "short" }).format(day), count, recorded: Boolean(record) };
     });
-  }, [history]);
+  }, [history, currentDate]);
   const monthlyActivity = useMemo(() => {
+    if (!currentDate) return [];
     const records = new Map(history.map((item) => [item.date, item]));
     return Array.from({ length: 30 }, (_, index) => {
-      const day = new Date();
+      const day = new Date(currentDate);
       day.setDate(day.getDate() - (29 - index));
       const key = day.toLocaleDateString("en-CA");
       const record = records.get(key);
@@ -211,7 +279,7 @@ export default function JourneyPage() {
         adhkar, adhkarMorning, adhkarEvening, adhkarPeriods, reviews, reviewKeys, recorded,
       };
     });
-  }, [history, readingHistory, readingDetailHistory, adhkarHistory, reviewHistory, reviewDetailHistory]);
+  }, [history, readingHistory, readingDetailHistory, adhkarHistory, reviewHistory, reviewDetailHistory, currentDate]);
   const selectedActivity = monthlyActivity.find((day) => day.key === selectedActivityDate) || null;
   const selectedActivityLabel = selectedActivity
     ? new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selectedActivity.key}T12:00:00`))
@@ -219,9 +287,9 @@ export default function JourneyPage() {
   const activeDays = lastSevenDays.filter((day) => day.recorded && day.count > 0).length;
   const trackedDays = lastSevenDays.filter((day) => day.recorded).length;
   const weeklyCompleted = lastSevenDays.reduce((sum, day) => sum + day.count, 0);
-  const previousDay = new Date();
-  previousDay.setDate(previousDay.getDate() - 1);
-  const previousKey = previousDay.toLocaleDateString("en-CA");
+  const previousDay = currentDate ? new Date(currentDate) : null;
+  previousDay?.setDate(previousDay.getDate() - 1);
+  const previousKey = previousDay?.toLocaleDateString("en-CA") || "";
   const previousRecord = history.find((item) => item.date === previousKey);
   const missedYesterday = previousRecord
     ? goalItems.filter((item) => !previousRecord.goals[item.key])
@@ -231,7 +299,15 @@ export default function JourneyPage() {
   const percentage = Math.round((completedGoals / goalItems.length) * 100);
 
   function toggleGoal(key: keyof GoalState) {
-    setGoals((current) => ({ ...current, [key]: !current[key] }));
+    if (!todayKey) return;
+    const nextGoals = { ...goals, [key]: !goals[key] };
+    setGoalsRecord({ date: todayKey, goals: nextGoals });
+    setHistory((current) => upsertDay(current, todayKey, nextGoals));
+  }
+
+  function setRecoveryItem(key: string, checked: boolean) {
+    if (!todayKey) return;
+    setRecoveryRecord({ date: todayKey, items: { ...recovery, [key]: checked } });
   }
 
   const positionText = (position: ReadingPosition | null) =>
@@ -490,7 +566,7 @@ export default function JourneyPage() {
               const key = `${previousKey}:${item.key}`;
               return (
                 <label key={key} className="flex cursor-pointer items-center gap-3 rounded-xl bg-white/80 p-3 text-sm text-[#5f583f]">
-                  <input type="checkbox" checked={Boolean(recovery[key])} onChange={(event) => setRecovery((current) => ({ ...current, [key]: event.target.checked }))} className="h-4 w-4 accent-[#80632d]" />
+                  <input type="checkbox" checked={Boolean(recovery[key])} onChange={(event) => setRecoveryItem(key, event.target.checked)} className="h-4 w-4 accent-[#80632d]" />
                   <span className="flex-1">{item.title}</span>
                   <span className="text-[10px] text-[#9b8b65]">{recovery[key] ? "أُضيف للتعويض" : "إضافة"}</span>
                 </label>
