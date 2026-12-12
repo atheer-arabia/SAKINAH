@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useClientValue, useStoredState } from "../lib/browser-state";
 
 const sections = [
-  { href: "/quran", title: "القرآن الكريم", description: "المصحف والتفسير والتلاوة والحفظ", icon: "۞", tone: "green" },
+  { href: "/quran", title: "القرآن الكريم", description: "المصحف والتفسير والتلاوة والحفظ", icon: "ق", tone: "green" },
   { href: "/worship", title: "العبادات", description: "الصلاة والأذكار والقبلة", icon: "☾", tone: "gold" },
   { href: "/knowledge", title: "العلم الشرعي", description: "الفقه والحديث والسيرة", icon: "✧", tone: "blue" },
   { href: "/journey", title: "رحلتي", description: "متابعة وردك وأهدافك اليومية", icon: "♡", tone: "rose" },
@@ -114,7 +114,6 @@ export default function Home() {
             <p className="mt-2 max-w-sm text-sm leading-7 text-[#e0eee5]">ابدأ بإعداد عباداتك، وتابع أدواتك اليومية من مكان واحد.</p>
             <Link href="/worship" className="mt-5 inline-flex rounded-full bg-[#e8d49b] px-5 py-3 text-sm font-bold text-[#234b37] transition hover:bg-[#f3e4b9]">الانتقال إلى العبادات</Link>
           </div>
-          <div className="absolute bottom-5 left-6 text-6xl text-[#ffffff18]">۞</div>
         </section>
 
         <section className="mt-8">
@@ -150,7 +149,7 @@ export default function Home() {
         </section>
 
         <section className="mt-8 text-center">
-          <p className={`text-xs ${dark ? "text-[#71877a]" : "text-[#a0aaa0]"}`}>﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾</p>
+          <p className={`text-xs ${dark ? "text-[#71877a]" : "text-[#a0aaa0]"}`}>أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ</p>
           <p className={`mt-2 text-xs ${dark ? "text-[#65796c]" : "text-[#adb5aa]"}`}>سَكِينَة · رفيق المسلم اليومي</p>
         </section>
         <footer className="pb-5 pt-5 text-center text-xs text-[#9aa69b]">التقنية بذكاء، والحياة ببساطة.</footer>
