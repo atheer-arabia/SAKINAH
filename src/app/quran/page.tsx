@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useClientValue, useStoredRaw, useStoredState, writeStoredRaw } from "../../lib/browser-state";
 
 type Surah = { number: number; name: string; englishName: string; numberOfAyahs: number; revelationType: string };
-type Ayah = { number: number; numberInSurah: number; text: string; audio?: string };
+type Ayah = { number: number; numberInSurah: number; text: string; page?: number; audio?: string };
 type SurahResponse = { data: { ayahs: Ayah[] } };
 type TafsirResponse = { data: { ayahs: { numberInSurah: number; text: string }[] } };
 
@@ -298,20 +298,46 @@ export default function QuranPage() {
           {selected !== 1 && selected !== 9 && <div className="mb-5 text-center text-xl leading-loose text-[#9a7a3b]">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>}
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f5f7f1] p-3"><div><p className="text-sm font-bold text-[#174c38]">التفسير الميسر</p><p className="mt-1 text-xs text-[#68786d]">شرح موجز لمعاني الآيات من مصدر التفسير الميسر.</p></div><button type="button" onClick={loadTafsir} disabled={loadingTafsir} className="rounded-full bg-[#174c38] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loadingTafsir ? "جارٍ تحميل التفسير..." : showTafsir ? "إخفاء التفسير" : "عرض التفسير"}</button></div>
           {tafsirError && <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{tafsirError}</p>}
-          <div className="space-y-5">{ayahs.map((ayah) => <article key={ayah.number} id={`ayah-${ayah.numberInSurah}`} className="border-b border-[#edf0e9] pb-5 last:border-0">
-            <p className="text-right text-[25px] leading-[2.2] text-[#243d30]" lang="ar">{ayah.text} <span className="mx-1 inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-[#d9c99c] px-2 align-middle text-xs text-[#92763d]">{ayah.numberInSurah}</span></p>
-            {showTafsir && <div className="mt-3 rounded-xl border-r-2 border-[#c6ad70] bg-[#faf8f1] p-3"><p className="mb-1 text-xs font-bold text-[#8b7138]">التفسير الميسر</p><p className="text-sm leading-7 text-[#58675b]">{tafsir[ayah.numberInSurah] || "لا يتوفر تفسير لهذه الآية في المصدر."}</p></div>}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => markAyahRead(ayah.numberInSurah)} disabled={Boolean(readAyahs[`${selected}:${ayah.numberInSurah}`])} className={`rounded-full px-3 py-2 text-xs ${readAyahs[`${selected}:${ayah.numberInSurah}`] ? "bg-[#dcebdc] text-[#174c38]" : "bg-[#edf3ed] text-[#416c51]"}`}>{readAyahs[`${selected}:${ayah.numberInSurah}`] ? "✓ سُجّلت قراءتها اليوم" : "سجّلت قراءة الآية"}</button>
-              <button type="button" onClick={() => scheduleAyahReview(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? null : "memorized")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "bg-[#dcebdc] text-[#174c38]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "✓ أتممت الحفظ" : "تحديد كمحفوظة"}</button>
-              {reviewSchedule[`${selected}:${ayah.numberInSurah}`] && (() => {
-                const item = reviewSchedule[`${selected}:${ayah.numberInSurah}`];
-                const isDue = today !== "" && item.dueDate <= today;
-                return <button type="button" disabled={!isDue} onClick={() => completeAyahReview(ayah.numberInSurah)} className="rounded-full bg-[#f6ebd5] px-3 py-2 text-xs text-[#80632d] disabled:opacity-50">{isDue ? "تمت المراجعة اليوم" : `المراجعة بعد: ${item.dueDate}`}</button>;
-              })()}
-              <button type="button" onClick={() => setAyahMemorization(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? null : "review")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "bg-[#f6ebd5] text-[#80632d]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "قيد المراجعة ✓" : "تحتاج مراجعة"}</button>
-              <button onClick={() => saveBookmark(ayah.numberInSurah)}  className={`rounded-full px-3 py-2 text-xs ${bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "bg-[#e9dfc2] text-[#715827]" : "bg-[#edf3ed] text-[#416c51]"}`}>{bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "★ محفوظة" : "☆ حفظ علامة"}</button>{ayah.audio && <audio controls preload="none" className="h-9 max-w-full" src={ayah.audio} aria-label={`تلاوة الآية ${ayah.numberInSurah}`} />}</div>
-          </article>)}</div>
+          <div className="space-y-8">{(() => {
+            const pages = ayahs.reduce<{ page: number; ayahs: Ayah[] }[]>((groups, ayah) => {
+              const pageNumber = ayah.page ?? (groups.length ? groups[groups.length - 1].page : 1);
+              let group = groups[groups.length - 1];
+              if (!group || group.page !== pageNumber) {
+                group = { page: pageNumber, ayahs: [] };
+                groups.push(group);
+              }
+              group.ayahs.push(ayah);
+              return groups;
+            }, []);
+            return pages.map((page) => <article key={page.page} className="overflow-hidden rounded-[26px] border border-[#dfd4b8] bg-[#fffdf6] shadow-[0_8px_28px_rgba(48,67,48,0.07)]">
+              <div className="flex items-center justify-between border-b border-[#e9e1cf] bg-[#f7f3e8] px-4 py-2.5 text-xs text-[#806b43]">
+                <span>{currentSurah?.name}</span><span>صفحة {page.page}</span>
+              </div>
+              <div className="px-4 py-6 sm:px-7 sm:py-8">
+                <p className="text-justify text-center text-[25px] leading-[2.45] text-[#243d30] sm:text-[28px]" lang="ar">
+                  {page.ayahs.map((ayah) => <span key={ayah.number} id={`ayah-${ayah.numberInSurah}`} className="inline">
+                    {ayah.text} <span className="mx-1 inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-[#d9c99c] px-1.5 align-middle text-[11px] text-[#92763d]">{ayah.numberInSurah}</span>{" "}
+                  </span>)}
+                </p>
+                {page.ayahs.map((ayah) => <div key={`tools-${ayah.number}`} className="mt-3 border-t border-[#eee8da] pt-2 first:mt-5">
+                  {showTafsir && <div className="mb-2 rounded-xl border-r-2 border-[#c6ad70] bg-[#faf8f1] p-3"><p className="mb-1 text-xs font-bold text-[#8b7138]">تفسير الآية {ayah.numberInSurah}</p><p className="text-sm leading-7 text-[#58675b]">{tafsir[ayah.numberInSurah] || "لا يتوفر تفسير لهذه الآية في المصدر."}</p></div>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="ml-1 text-xs font-bold text-[#8b7138]">الآية {ayah.numberInSurah}</span>
+                    <button type="button" onClick={() => markAyahRead(ayah.numberInSurah)} disabled={Boolean(readAyahs[`${selected}:${ayah.numberInSurah}`])} className={`rounded-full px-3 py-1.5 text-[11px] ${readAyahs[`${selected}:${ayah.numberInSurah}`] ? "bg-[#dcebdc] text-[#174c38]" : "bg-[#edf3ed] text-[#416c51]"}`}>{readAyahs[`${selected}:${ayah.numberInSurah}`] ? "✓ قُرئت اليوم" : "تسجيل القراءة"}</button>
+                    <button type="button" onClick={() => scheduleAyahReview(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? null : "memorized")} className={`rounded-full px-3 py-1.5 text-[11px] ${memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "bg-[#dcebdc] text-[#174c38]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "✓ محفوظة" : "تحديد كمحفوظة"}</button>
+                    {reviewSchedule[`${selected}:${ayah.numberInSurah}`] && (() => {
+                      const item = reviewSchedule[`${selected}:${ayah.numberInSurah}`];
+                      const isDue = today !== "" && item.dueDate <= today;
+                      return <button type="button" disabled={!isDue} onClick={() => completeAyahReview(ayah.numberInSurah)} className="rounded-full bg-[#f6ebd5] px-3 py-1.5 text-[11px] text-[#80632d] disabled:opacity-50">{isDue ? "تمت المراجعة" : `موعدها: ${item.dueDate}`}</button>;
+                    })()}
+                    <button type="button" onClick={() => setAyahMemorization(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? null : "review")} className={`rounded-full px-3 py-1.5 text-[11px] ${memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "bg-[#f6ebd5] text-[#80632d]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "قيد المراجعة ✓" : "تحتاج مراجعة"}</button>
+                    <button type="button" onClick={() => saveBookmark(ayah.numberInSurah)} className={`rounded-full px-3 py-1.5 text-[11px] ${bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "bg-[#e9dfc2] text-[#715827]" : "bg-[#edf3ed] text-[#416c51]"}`}>{bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "★ علامة محفوظة" : "☆ حفظ علامة"}</button>
+                    {ayah.audio && <audio controls preload="none" className="h-8 max-w-full" src={ayah.audio} aria-label={`تلاوة الآية ${ayah.numberInSurah}`} />}
+                  </div>
+                </div>)}
+              </div>
+            </article>);
+          })()}</div>
           <div className="mt-6 flex items-center justify-between gap-3"><button disabled={selected <= 1} onClick={() => { setSelectedChoice(selected - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full border border-[#e1e7dd] px-4 py-2 text-sm disabled:opacity-40">السورة السابقة</button><span className="text-xs text-[#87958a]">{selected} / 114</span><button disabled={selected >= 114} onClick={() => { setSelectedChoice(selected + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-[#174c38] px-4 py-2 text-sm text-white disabled:opacity-40">السورة التالية</button></div>
         </section>}
         <p className="mt-5 text-center text-xs leading-6 text-[#68786d]">النص القرآني والتلاوة يُحمّلان من خدمة AlQuran Cloud عند توفر الإنترنت. العلامة المرجعية وموضع القراءة يُحفظان محلياً على جهازك.</p>
