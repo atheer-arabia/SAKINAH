@@ -56,3 +56,49 @@ jobs:
             if ! grep -Eq "\.${cls}[ ]*\{" /tmp/sakinah-built.css; then echo "Missing utility class .${cls}"; exit 1; fi
           done
           echo "Tailwind utilities present"
+
+      - name: Render home page in Chromium and check styling
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.55.0
+          npx playwright install --with-deps chromium
+          cd "$GITHUB_WORKSPACE"
+          npm start -- -p 3000 > /tmp/sakinah-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && break; sleep 1; done
+          cat > /tmp/pw/check.mjs <<'EOF'
+          import { chromium } from "playwright";
+          const browser = await chromium.launch();
+          const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+          const problems = [];
+          page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+          page.on("console", (m) => { if (m.type() === "error") problems.push(`console.error: ${m.text()}`); });
+          await page.goto("http://localhost:3000/", { waitUntil: "networkidle" });
+          const result = await page.evaluate(() => {
+            const links = [...document.querySelectorAll("a")].filter((a) => /\/(quran|worship|knowledge|journey)$/.test(a.getAttribute("href") || ""));
+            const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
+            return {
+              sectionLinks: links.length,
+              direction: getComputedStyle(document.documentElement).direction,
+              hasFlex: all.some((cs) => cs.display === "flex"),
+              hasRoundedCard: all.some((cs) => parseFloat(cs.borderTopLeftRadius) >= 12),
+              bodyBackground: getComputedStyle(document.body).backgroundColor,
+            };
+          });
+          await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
+          console.log(JSON.stringify(result));
+          console.log(problems.length ? problems.join("\n") : "no page or console errors");
+          await browser.close();
+          const ok = result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard && !problems.some((p) => p.startsWith("pageerror"));
+          if (!ok) { console.error("Visual check failed"); process.exit(1); }
+          console.log("Visual check passed");
+          EOF
+          node /tmp/pw/check.mjs
+
+      - name: Upload home page screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-390-screenshot
+          path: /tmp/pw/home-390.png
+          if-no-files-found: warn
