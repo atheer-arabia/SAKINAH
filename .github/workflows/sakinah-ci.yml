@@ -38,7 +38,7 @@ jobs:
         run: npm test
 
       - name: ESLint on the entire project
-        run: "npm run lint -- --rule 'react-hooks/set-state-in-effect: off'"
+        run: npm run lint
 
       - name: TypeScript
         run: npx tsc --noEmit
