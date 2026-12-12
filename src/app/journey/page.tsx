@@ -174,9 +174,14 @@ export default function JourneyPage() {
       localStorage.setItem(GOALS_KEY, JSON.stringify({ date: todayKey, goals }));
       const nextHistory = [...history.filter((item) => item.date !== todayKey), { date: todayKey, goals }].sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
       localStorage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
-      setHistory(nextHistory);
+      setHistory((current) => {
+        const unchanged = current.length === nextHistory.length && current.every((item, index) =>
+          item.date === nextHistory[index].date && JSON.stringify(item.goals) === JSON.stringify(nextHistory[index].goals)
+        );
+        return unchanged ? current : nextHistory;
+      });
     } catch { /* تبقى الأهداف في الذاكرة الحالية */ }
-  }, [goals, loaded]);
+  }, [goals, history, loaded]);
 
   useEffect(() => {
     if (!loaded) return;
