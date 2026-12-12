@@ -1,17 +1,21 @@
 @import "tailwindcss";
 
+/* SAKINAH original palette — liquid-glass surfaces */
 :root {
   color-scheme: light;
-  --sakinah-bg: #f5f6f0;
-  --sakinah-surface: #ffffff;
-  --sakinah-surface-soft: #eef2e9;
-  --sakinah-green: #174c38;
-  --sakinah-green-strong: #123d2e;
-  --sakinah-green-soft: #e7efe7;
-  --sakinah-gold: #b69a5e;
-  --sakinah-ink: #1d3027;
-  --sakinah-muted: #68786d;
-  --sakinah-border: #e1e7dd;
+  --sakinah-bg: #f7f8f3;
+  --sakinah-surface: rgba(255, 255, 255, 0.66);
+  --sakinah-surface-strong: rgba(255, 255, 255, 0.82);
+  --sakinah-green: #175c40;
+  --sakinah-green-deep: #123f2f;
+  --sakinah-green-bright: #176747;
+  --sakinah-green-glass: rgba(23, 92, 64, 0.12);
+  --sakinah-gold: #e8d49b;
+  --sakinah-gold-deep: #a88745;
+  --sakinah-ink: #20352b;
+  --sakinah-muted: #718177;
+  --sakinah-border: rgba(49, 92, 67, 0.16);
+  --sakinah-glass-blur: 18px;
   --background: var(--sakinah-bg);
   --foreground: var(--sakinah-ink);
 }
@@ -33,18 +37,18 @@ html {
 body {
   min-height: 100vh;
   margin: 0;
-  background: var(--sakinah-bg);
   color: var(--sakinah-ink);
+  background:
+    radial-gradient(ellipse at 8% 4%, rgba(232, 212, 155, 0.22), transparent 34rem),
+    radial-gradient(ellipse at 94% 30%, rgba(23, 103, 71, 0.09), transparent 38rem),
+    linear-gradient(145deg, #fbfcf8 0%, #f3f6ef 48%, #f8f7f0 100%);
+  background-attachment: fixed;
   font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
   font-feature-settings: "kern";
   text-rendering: optimizeLegibility;
 }
 
-body,
-button,
-input,
-select,
-textarea {
+body, button, input, select, textarea {
   font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
 }
 
@@ -68,23 +72,110 @@ main [class~="text-[11px]"] {
   line-height: 1.6;
 }
 
+/* Shared liquid-glass primitives */
+.water-surface {
+  background: var(--sakinah-surface);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 12px 34px rgba(25, 65, 45, 0.075),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(49, 92, 67, 0.045);
+  -webkit-backdrop-filter: blur(var(--sakinah-glass-blur)) saturate(1.28);
+  backdrop-filter: blur(var(--sakinah-glass-blur)) saturate(1.28);
+}
+
+.water-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: linear-gradient(145deg, rgba(255,255,255,.82), rgba(255,255,255,.48));
+  box-shadow: 0 10px 28px rgba(25, 65, 45, .07), inset 0 1px 0 rgba(255,255,255,.95);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+.water-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.98), transparent);
+  pointer-events: none;
+}
+
+.water-button,
+main button {
+  border: 1px solid rgba(255, 255, 255, .72);
+  background: linear-gradient(145deg, rgba(255,255,255,.76), rgba(232,244,235,.52));
+  box-shadow: 0 5px 16px rgba(23, 92, 64, .09), inset 0 1px 0 rgba(255,255,255,.95);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  backdrop-filter: blur(14px) saturate(1.35);
+  transition: background .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.water-button:hover,
+main button:hover {
+  background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(232,244,235,.72));
+  box-shadow: 0 8px 20px rgba(23, 92, 64, .13), inset 0 1px 0 #fff;
+}
+
+.water-primary {
+  color: #fff;
+  border: 1px solid rgba(255,255,255,.32);
+  background: linear-gradient(135deg, #176747, #175c40 58%, #124a35);
+  box-shadow: 0 8px 22px rgba(18, 74, 53, .22), inset 0 1px 0 rgba(255,255,255,.24);
+}
+
+.water-gold {
+  color: #234b37;
+  border: 1px solid rgba(255,255,255,.7);
+  background: linear-gradient(135deg, #f3e4b9, #e8d49b 60%, #d9c184);
+  box-shadow: 0 7px 18px rgba(168,135,69,.17), inset 0 1px 0 rgba(255,255,255,.8);
+}
+
+.water-glow {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(255,255,255,.22), transparent 38%),
+    linear-gradient(135deg, #176747 0%, #175c40 58%, #123f2f 100%);
+  box-shadow: 0 18px 38px rgba(18, 63, 47, .2), inset 0 1px 0 rgba(255,255,255,.22);
+}
+
+.water-glow::after {
+  content: "";
+  position: absolute;
+  width: 17rem;
+  height: 17rem;
+  left: -8rem;
+  top: -11rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.22);
+  box-shadow: 0 0 0 22px rgba(255,255,255,.035), 0 0 0 44px rgba(255,255,255,.025);
+  pointer-events: none;
+}
+
 :where(a, button, input, select, textarea):focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--sakinah-gold) 75%, white);
+  outline: 3px solid color-mix(in srgb, var(--sakinah-gold-deep) 75%, white);
   outline-offset: 3px;
 }
 
-::selection {
-  color: #ffffff;
-  background: var(--sakinah-green);
-}
+::selection { color: #fff; background: var(--sakinah-green); }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
+    animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .water-surface, .water-card, .water-button, main button {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(255,255,255,.96);
   }
 }
