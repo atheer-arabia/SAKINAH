@@ -62,13 +62,12 @@ jobs:
           mkdir -p /tmp/pw && cd /tmp/pw
           npm init -y > /dev/null
           npm install --no-audit --no-fund playwright@1.55.0
-          npx playwright install --with-deps chromium
           cd "$GITHUB_WORKSPACE"
           npm start -- -p 3000 > /tmp/sakinah-start.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && break; sleep 1; done
           cat > /tmp/pw/check.mjs <<'EOF'
           import { chromium } from "playwright";
-          const browser = await chromium.launch();
+          const browser = await chromium.launch({ channel: "chrome" });
           const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
           const problems = [];
           page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
