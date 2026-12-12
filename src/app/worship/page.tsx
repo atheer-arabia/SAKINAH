@@ -50,9 +50,6 @@ const DEFAULT_REMINDERS: ReminderSettings = {
   morningOffset: 20,
   eveningOffset: 0,
 };
-const prayerLabels: Record<string, string> = {
-  Fajr: "الفجر", Sunrise: "الشروق", Asr: "العصر", Maghrib: "المغرب",
-};
 
 function dateKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -277,7 +274,7 @@ export default function WorshipPage() {
     } catch {
       // Progress remains available in the current session if storage is unavailable.
     }
-  }, [dailyKey, key, progress, ready, today]);
+  }, [dailyKey, key, items, period, progress, ready, today]);
 
   const completed = useMemo(
     () => items.filter((item) => (progress[item.id] ?? 0) >= item.count).length,
