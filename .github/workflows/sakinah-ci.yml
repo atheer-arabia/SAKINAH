@@ -106,6 +106,24 @@ jobs:
             }
             await page.close();
           }
+          // تفاعل حقيقي: الحفظ يجب أن يبقى بعد إعادة التحميل، وهذا ما تغيّر بعد إزالة قواعد الـeffects.
+          const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+          const page = await ctx.newPage();
+          await page.goto(base + "/journey", { waitUntil: "networkidle" });
+          const goal = page.getByRole("checkbox").first();
+          await goal.waitFor();
+          await goal.click();
+          await page.reload({ waitUntil: "networkidle" });
+          const goalAfter = await page.getByRole("checkbox").first().getAttribute("aria-checked");
+          if (goalAfter !== "true") failures.push(`/journey: goal not persisted after reload (aria-checked=${goalAfter})`);
+          await page.goto(base + "/worship", { waitUntil: "networkidle" });
+          const tasbih = page.getByRole("button", { name: /تسبيح · 0 \/ 1/ }).first();
+          await tasbih.waitFor();
+          await tasbih.click();
+          await page.reload({ waitUntil: "networkidle" });
+          const completed = await page.getByText("اكتمل").count();
+          if (completed < 1) failures.push("/worship: completed dhikr not persisted after reload");
+          await ctx.close();
           await browser.close();
           if (notes.length) console.log(notes.join("\n"));
           if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
