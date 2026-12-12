@@ -45,3 +45,14 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Verify Tailwind utilities are compiled into the CSS
+        run: |
+          css_files=$(find .next/static -name '*.css')
+          if [ -z "$css_files" ]; then echo "No CSS emitted"; exit 1; fi
+          cat $css_files > /tmp/sakinah-built.css
+          if grep -q '@tailwind' /tmp/sakinah-built.css; then echo "Raw @tailwind directive left in CSS"; exit 1; fi
+          for cls in flex rounded-2xl; do
+            if ! grep -Eq "\.${cls}[ ]*\{" /tmp/sakinah-built.css; then echo "Missing utility class .${cls}"; exit 1; fi
+          done
+          echo "Tailwind utilities present"
