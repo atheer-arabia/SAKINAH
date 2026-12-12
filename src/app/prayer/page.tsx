@@ -279,6 +279,7 @@ export default function PrayerPage() {
         <button type="button" onClick={detectLocation} disabled={loading} className="mt-4 w-full rounded-xl bg-[#315c43] px-4 py-3 font-semibold text-white transition hover:bg-[#244a34] disabled:opacity-60">
           {loading ? "جارٍ تحديد الموقع وجلب البيانات..." : times ? "تحديث الموقع والمواقيت" : "تحديد موقعي وعرض المواقيت"}
         </button>
+        {locationLabel && <p className="mt-2 text-xs leading-6 text-[#718176]">{locationLabel}</p>}
         {error && <p role="alert" className="mt-3 rounded-xl bg-[#fff1ed] p-3 text-sm leading-6 text-[#9b4434]">{error}</p>}
       </section>
 
