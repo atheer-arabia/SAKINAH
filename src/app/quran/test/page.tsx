@@ -118,6 +118,11 @@ export default function QuranSelfTestPage() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
+    const speechWindow = window as SpeechWindow;
+    setSpeechSupported(Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition));
+  }, []);
+
+  useEffect(() => {
     setToday(localDate(new Date()));
     setMemorization(readObject<Record<string, string>>(MEMORIZATION_KEY));
     setSchedule(readObject<Record<string, ReviewItem>>(SCHEDULE_KEY));
