@@ -251,32 +251,32 @@ export default function QuranPage() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#f7f8f3] px-4 py-6 text-[#20392d]">
+    <main dir="rtl" className="min-h-screen bg-[#f5f6f0] px-4 py-6 text-[#1d3027]">
       <div className="mx-auto max-w-3xl">
         <Link href="/" className="text-sm text-[#688271]">← العودة إلى الرئيسية</Link>
-        <header className="mb-6 mt-7 rounded-[28px] bg-[#175c40] p-6 text-white shadow-sm">
-          <p className="text-sm text-[#e8d7a8]">سَكِينَة · القرآن الكريم</p>
+        <header className="mb-6 mt-7 rounded-[28px] bg-[#174c38] p-6 text-white shadow-sm">
+          <p className="text-sm text-[#e9d49a]">سَكِينَة · القرآن الكريم</p>
           <h1 className="mt-3 text-3xl font-bold">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</h1>
-          <p className="mt-3 text-sm leading-7 text-[#e1eee5]">المصحف الشريف مع التلاوة، وحفظ موضع القراءة والعلامة المرجعية على جهازك.</p>
-          {bookmark && <button onClick={() => setSelectedChoice(bookmark.surah)} className="mt-5 rounded-full bg-[#e8d49b] px-4 py-2 text-sm font-bold text-[#234b37]">متابعة من {surahs.find((s) => s.number === bookmark.surah)?.name ?? `السورة ${bookmark.surah}`} · الآية {bookmark.ayah}</button>}
+          <p className="mt-3 text-sm leading-7 text-[#e7efe7]">المصحف الشريف مع التلاوة، وحفظ موضع القراءة والعلامة المرجعية على جهازك.</p>
+          {bookmark && <button onClick={() => setSelectedChoice(bookmark.surah)} className="mt-5 rounded-full bg-[#e9d49a] px-4 py-2 text-sm font-bold text-[#234b37]">متابعة من {surahs.find((s) => s.number === bookmark.surah)?.name ?? `السورة ${bookmark.surah}`} · الآية {bookmark.ayah}</button>}
           <Link href="/quran/review" className="mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">مراجعة الحفظ · جدول المراجعات</Link>
           <Link href="/quran/progress" className="mr-2 mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">إنجاز الحفظ · الخطة اليومية</Link>
           <Link href="/quran/test" className="mt-4 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">التسميع الذاتي · اختبر حفظك</Link>
         </header>
 
-        <section className="mb-5 rounded-2xl border border-[#e5e9df] bg-white p-4">
+        <section className="mb-5 rounded-2xl border border-[#e1e7dd] bg-white p-4">
           <label htmlFor="surah-search" className="mb-2 block text-sm font-semibold">ابحث عن سورة</label>
-          <input id="surah-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اسم السورة أو رقمها..." className="w-full rounded-xl border border-[#dfe6dc] bg-[#fbfcf9] px-4 py-3 outline-none focus:border-[#8eaa91]" />
+          <input id="surah-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اسم السورة أو رقمها..." className="w-full rounded-xl border border-[#e1e7dd] bg-[#ffffff] px-4 py-3 outline-none focus:border-[#8eaa91]" />
           <label htmlFor="surah-select" className="mb-2 mt-4 block text-sm font-semibold">اختر السورة</label>
-          <select id="surah-select" value={selected} onChange={(event) => setSelectedChoice(Number(event.target.value))} className="w-full rounded-xl border border-[#dfe6dc] bg-white px-4 py-3">
+          <select id="surah-select" value={selected} onChange={(event) => setSelectedChoice(Number(event.target.value))} className="w-full rounded-xl border border-[#e1e7dd] bg-white px-4 py-3">
             {filteredSurahs.map((surah) => <option key={surah.number} value={surah.number}>{surah.number}. {surah.name} — {surah.numberOfAyahs} آية</option>)}
           </select>
           {loadingSurahs && <p className="mt-2 text-xs text-[#829187]">جارٍ تحميل فهرس السور...</p>}
         </section>
 
-        {currentSurah && <div className="mb-4 flex items-center justify-between rounded-2xl bg-[#eaf0e8] px-4 py-3"><div><h2 className="font-bold">{currentSurah.name}</h2><p className="mt-1 text-xs text-[#718477]">{currentSurah.revelationType === "Meccan" ? "مكية" : "مدنية"} · {currentSurah.numberOfAyahs} آية</p></div><span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#c9d7c8] text-lg text-[#8b7138]">{currentSurah.number}</span></div>}
+        {currentSurah && <div className="mb-4 flex items-center justify-between rounded-2xl bg-[#e7efe7] px-4 py-3"><div><h2 className="font-bold">{currentSurah.name}</h2><p className="mt-1 text-xs text-[#68786d]">{currentSurah.revelationType === "Meccan" ? "مكية" : "مدنية"} · {currentSurah.numberOfAyahs} آية</p></div><span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#c9d7c8] text-lg text-[#8b7138]">{currentSurah.number}</span></div>}
         {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
-        {loadingAyahs && <div className="rounded-2xl bg-white p-8 text-center text-sm text-[#718477]">جارٍ تحميل الآيات والتلاوة...</div>}
+        {loadingAyahs && <div className="rounded-2xl bg-white p-8 text-center text-sm text-[#68786d]">جارٍ تحميل الآيات والتلاوة...</div>}
 
         {!loadingAyahs && ayahs.length > 0 && (() => {
           const done = ayahs.filter((ayah) => memorized[`${selected}:${ayah.numberInSurah}`] === "memorized").length;
@@ -285,25 +285,25 @@ export default function QuranPage() {
             const item = reviewSchedule[`${selected}:${ayah.numberInSurah}`];
             return item && today !== "" && item.dueDate <= today;
           }).length;
-          return <section className="mb-4 rounded-2xl border border-[#e5e9df] bg-white p-4">
+          return <section className="mb-4 rounded-2xl border border-[#e1e7dd] bg-white p-4">
             <div className="flex items-center justify-between gap-2">
-              <div><p className="font-bold text-[#315c43]">متابعة الحفظ · {currentSurah?.name}</p><p className="mt-1 text-xs text-[#849187]">سجّل الآيات التي أتممت حفظها أو تحتاج إلى مراجعتها.</p></div>
-              <span className="text-sm font-bold tabular-nums text-[#315c43]">{done}/{ayahs.length}</span>
+              <div><p className="font-bold text-[#174c38]">متابعة الحفظ · {currentSurah?.name}</p><p className="mt-1 text-xs text-[#68786d]">سجّل الآيات التي أتممت حفظها أو تحتاج إلى مراجعتها.</p></div>
+              <span className="text-sm font-bold tabular-nums text-[#174c38]">{done}/{ayahs.length}</span>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#edf1e9]"><div className="h-full rounded-full bg-[#6c946d] transition-all" style={{ width: `${(done / ayahs.length) * 100}%` }} /></div>
-            <p className="mt-2 text-xs text-[#849187]">محفوظة: {done} · معلّمة للمراجعة: {review} · مستحقة اليوم: {due}</p>
+            <p className="mt-2 text-xs text-[#68786d]">محفوظة: {done} · معلّمة للمراجعة: {review} · مستحقة اليوم: {due}</p>
           </section>;
         })()}
-        {!loadingAyahs && ayahs.length > 0 && <section className="rounded-3xl border border-[#e5e9df] bg-white p-4 shadow-sm sm:p-6">
+        {!loadingAyahs && ayahs.length > 0 && <section className="rounded-3xl border border-[#e1e7dd] bg-white p-4 shadow-sm sm:p-6">
           {selected !== 1 && selected !== 9 && <div className="mb-5 text-center text-xl leading-loose text-[#9a7a3b]">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>}
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f5f7f1] p-3"><div><p className="text-sm font-bold text-[#315c43]">التفسير الميسر</p><p className="mt-1 text-xs text-[#849187]">شرح موجز لمعاني الآيات من مصدر التفسير الميسر.</p></div><button type="button" onClick={loadTafsir} disabled={loadingTafsir} className="rounded-full bg-[#175c40] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loadingTafsir ? "جارٍ تحميل التفسير..." : showTafsir ? "إخفاء التفسير" : "عرض التفسير"}</button></div>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f5f7f1] p-3"><div><p className="text-sm font-bold text-[#174c38]">التفسير الميسر</p><p className="mt-1 text-xs text-[#68786d]">شرح موجز لمعاني الآيات من مصدر التفسير الميسر.</p></div><button type="button" onClick={loadTafsir} disabled={loadingTafsir} className="rounded-full bg-[#174c38] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loadingTafsir ? "جارٍ تحميل التفسير..." : showTafsir ? "إخفاء التفسير" : "عرض التفسير"}</button></div>
           {tafsirError && <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{tafsirError}</p>}
           <div className="space-y-5">{ayahs.map((ayah) => <article key={ayah.number} id={`ayah-${ayah.numberInSurah}`} className="border-b border-[#edf0e9] pb-5 last:border-0">
             <p className="text-right text-[25px] leading-[2.2] text-[#243d30]" lang="ar">{ayah.text} <span className="mx-1 inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-[#d9c99c] px-2 align-middle text-xs text-[#92763d]">{ayah.numberInSurah}</span></p>
             {showTafsir && <div className="mt-3 rounded-xl border-r-2 border-[#c6ad70] bg-[#faf8f1] p-3"><p className="mb-1 text-xs font-bold text-[#8b7138]">التفسير الميسر</p><p className="text-sm leading-7 text-[#58675b]">{tafsir[ayah.numberInSurah] || "لا يتوفر تفسير لهذه الآية في المصدر."}</p></div>}
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => markAyahRead(ayah.numberInSurah)} disabled={Boolean(readAyahs[`${selected}:${ayah.numberInSurah}`])} className={`rounded-full px-3 py-2 text-xs ${readAyahs[`${selected}:${ayah.numberInSurah}`] ? "bg-[#dcebdc] text-[#315c43]" : "bg-[#edf3ed] text-[#416c51]"}`}>{readAyahs[`${selected}:${ayah.numberInSurah}`] ? "✓ سُجّلت قراءتها اليوم" : "سجّلت قراءة الآية"}</button>
-              <button type="button" onClick={() => scheduleAyahReview(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? null : "memorized")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "bg-[#dcebdc] text-[#315c43]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "✓ أتممت الحفظ" : "تحديد كمحفوظة"}</button>
+              <button type="button" onClick={() => markAyahRead(ayah.numberInSurah)} disabled={Boolean(readAyahs[`${selected}:${ayah.numberInSurah}`])} className={`rounded-full px-3 py-2 text-xs ${readAyahs[`${selected}:${ayah.numberInSurah}`] ? "bg-[#dcebdc] text-[#174c38]" : "bg-[#edf3ed] text-[#416c51]"}`}>{readAyahs[`${selected}:${ayah.numberInSurah}`] ? "✓ سُجّلت قراءتها اليوم" : "سجّلت قراءة الآية"}</button>
+              <button type="button" onClick={() => scheduleAyahReview(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? null : "memorized")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "bg-[#dcebdc] text-[#174c38]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "memorized" ? "✓ أتممت الحفظ" : "تحديد كمحفوظة"}</button>
               {reviewSchedule[`${selected}:${ayah.numberInSurah}`] && (() => {
                 const item = reviewSchedule[`${selected}:${ayah.numberInSurah}`];
                 const isDue = today !== "" && item.dueDate <= today;
@@ -312,9 +312,9 @@ export default function QuranPage() {
               <button type="button" onClick={() => setAyahMemorization(ayah.numberInSurah, memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? null : "review")} className={`rounded-full px-3 py-2 text-xs ${memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "bg-[#f6ebd5] text-[#80632d]" : "bg-[#f1f4ee] text-[#68796b]"}`}>{memorized[`${selected}:${ayah.numberInSurah}`] === "review" ? "قيد المراجعة ✓" : "تحتاج مراجعة"}</button>
               <button onClick={() => saveBookmark(ayah.numberInSurah)}  className={`rounded-full px-3 py-2 text-xs ${bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "bg-[#e9dfc2] text-[#715827]" : "bg-[#edf3ed] text-[#416c51]"}`}>{bookmark?.surah === selected && bookmark.ayah === ayah.numberInSurah ? "★ محفوظة" : "☆ حفظ علامة"}</button>{ayah.audio && <audio controls preload="none" className="h-9 max-w-full" src={ayah.audio} aria-label={`تلاوة الآية ${ayah.numberInSurah}`} />}</div>
           </article>)}</div>
-          <div className="mt-6 flex items-center justify-between gap-3"><button disabled={selected <= 1} onClick={() => { setSelectedChoice(selected - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full border border-[#dfe6dc] px-4 py-2 text-sm disabled:opacity-40">السورة السابقة</button><span className="text-xs text-[#87958a]">{selected} / 114</span><button disabled={selected >= 114} onClick={() => { setSelectedChoice(selected + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-[#175c40] px-4 py-2 text-sm text-white disabled:opacity-40">السورة التالية</button></div>
+          <div className="mt-6 flex items-center justify-between gap-3"><button disabled={selected <= 1} onClick={() => { setSelectedChoice(selected - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full border border-[#e1e7dd] px-4 py-2 text-sm disabled:opacity-40">السورة السابقة</button><span className="text-xs text-[#87958a]">{selected} / 114</span><button disabled={selected >= 114} onClick={() => { setSelectedChoice(selected + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-full bg-[#174c38] px-4 py-2 text-sm text-white disabled:opacity-40">السورة التالية</button></div>
         </section>}
-        <p className="mt-5 text-center text-xs leading-6 text-[#8a968c]">النص القرآني والتلاوة يُحمّلان من خدمة AlQuran Cloud عند توفر الإنترنت. العلامة المرجعية وموضع القراءة يُحفظان محلياً على جهازك.</p>
+        <p className="mt-5 text-center text-xs leading-6 text-[#68786d]">النص القرآني والتلاوة يُحمّلان من خدمة AlQuran Cloud عند توفر الإنترنت. العلامة المرجعية وموضع القراءة يُحفظان محلياً على جهازك.</p>
       </div>
     </main>
   );
