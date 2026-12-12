@@ -402,32 +402,32 @@ export default function QuranSelfTestPage() {
   }, [history, surahs, today]);
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#f7f8f3] px-4 py-6 text-[#20392d]">
+    <main dir="rtl" className="min-h-screen bg-[#f5f6f0] px-4 py-6 text-[#1d3027]">
       <div className="mx-auto max-w-3xl">
         <Link href="/quran" className="text-sm text-[#688271]">← العودة إلى المصحف</Link>
-        <header className="mb-6 mt-7 rounded-[28px] bg-[#175c40] p-6 text-white shadow-sm">
-          <p className="text-sm text-[#e8d7a8]">سَكِينَة · اختبر تثبيت حفظك</p>
+        <header className="mb-6 mt-7 rounded-[28px] bg-[#174c38] p-6 text-white shadow-sm">
+          <p className="text-sm text-[#e9d49a]">سَكِينَة · اختبر تثبيت حفظك</p>
           <h1 className="mt-3 text-3xl font-bold">التسميع الذاتي</h1>
-          <p className="mt-3 text-sm leading-7 text-[#e1eee5]">اختر سورة، استحضر الآية من حفظك، ويمكنك استخدام الميكروفون لعرض تفريغ تقريبي للكلام. القرار النهائي في تقييم الحفظ لك.</p>
+          <p className="mt-3 text-sm leading-7 text-[#e7efe7]">اختر سورة، استحضر الآية من حفظك، ويمكنك استخدام الميكروفون لعرض تفريغ تقريبي للكلام. القرار النهائي في تقييم الحفظ لك.</p>
           <div className="mt-5 flex gap-3">
-            <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">أسئلة اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayHistory.length}</p></div>
-            <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e1eee5]">إتقان اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayMastered}</p></div>
+            <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e7efe7]">أسئلة اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayHistory.length}</p></div>
+            <div className="rounded-xl bg-white/10 px-4 py-3"><p className="text-xs text-[#e7efe7]">إتقان اليوم</p><p className="mt-1 text-2xl font-bold tabular-nums">{todayMastered}</p></div>
           </div>
         </header>
 
-        <section className="mb-5 rounded-2xl border border-[#e5e9df] bg-white p-5">
+        <section className="mb-5 rounded-2xl border border-[#e1e7dd] bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold text-[#315c43]">سجل تقدمك</h2>
-            <span className="text-xs text-[#849187]">آخر 7 أيام · محفوظ على هذا الجهاز</span>
+            <h2 className="font-bold text-[#174c38]">سجل تقدمك</h2>
+            <span className="text-xs text-[#68786d]">آخر 7 أيام · محفوظ على هذا الجهاز</span>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-[#f5f7f1] p-3 text-center">
-              <p className="text-xs text-[#849187]">محاولات</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-[#315c43]">{weeklyStats.total}</p>
+              <p className="text-xs text-[#68786d]">محاولات</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-[#174c38]">{weeklyStats.total}</p>
             </div>
-            <div className="rounded-xl bg-[#eaf0e8] p-3 text-center">
+            <div className="rounded-xl bg-[#e7efe7] p-3 text-center">
               <p className="text-xs text-[#688271]">متقنة</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-[#315c43]">{weeklyStats.mastered}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-[#174c38]">{weeklyStats.mastered}</p>
             </div>
             <div className="rounded-xl bg-[#faf0df] p-3 text-center">
               <p className="text-xs text-[#80632d]">تحتاج مراجعة</p>
@@ -438,144 +438,144 @@ export default function QuranSelfTestPage() {
             <p className="mb-3 text-xs font-semibold text-[#688271]">نشاط التسميع اليومي</p>
             <div className="grid grid-cols-7 items-end gap-2">
               {weeklyStats.days.map((day) => <div key={day.key} className="flex min-w-0 flex-col items-center gap-2">
-                <span className="text-[10px] tabular-nums text-[#849187]">{day.total}</span>
+                <span className="text-[10px] tabular-nums text-[#68786d]">{day.total}</span>
                 <div className="flex h-24 w-full items-end overflow-hidden rounded-md bg-[#f1f4ed]">
                   <div className="flex w-full flex-col justify-end" style={{ height: "100%" }}>
                     <div className="w-full bg-[#d8b875]" style={{ height: `${(day.retry / weeklyStats.maxDaily) * 100}%` }} />
                     <div className="w-full bg-[#719477]" style={{ height: `${(day.mastered / weeklyStats.maxDaily) * 100}%` }} />
                   </div>
                 </div>
-                <span className="text-[10px] text-[#849187]">{day.label}</span>
+                <span className="text-[10px] text-[#68786d]">{day.label}</span>
               </div>)}
             </div>
-            <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-[#849187]">
+            <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-[#68786d]">
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#719477]" /> متقن</span>
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-[#d8b875]" /> يحتاج مراجعة</span>
             </div>
           </div>
           <div className="mt-5 border-t border-[#edf0e9] pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#315c43]">آيات تحتاج إلى إعادة مراجعة</h3>
-              <span className="text-xs text-[#849187]">حسب آخر تقييم لكل آية</span>
+              <h3 className="text-sm font-bold text-[#174c38]">آيات تحتاج إلى إعادة مراجعة</h3>
+              <span className="text-xs text-[#68786d]">حسب آخر تقييم لكل آية</span>
             </div>
             {weeklyStats.needsReview.length ? <ul className="mt-3 divide-y divide-[#edf0e9]">
               {weeklyStats.needsReview.map((item) => <li key={`${item.surah}:${item.ayah}`} className="flex items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="text-sm font-semibold text-[#315c43]">{item.surahName} · الآية {item.ayah}</p>
-                  <p className="mt-1 text-[11px] text-[#849187]">آخر تقييم: {item.date}</p>
+                  <p className="text-sm font-semibold text-[#174c38]">{item.surahName} · الآية {item.ayah}</p>
+                  <p className="mt-1 text-[11px] text-[#68786d]">آخر تقييم: {item.date}</p>
                 </div>
                 <span className="shrink-0 rounded-full bg-[#faf0df] px-3 py-1.5 text-xs font-semibold text-[#80632d]">تحتاج مراجعة</span>
               </li>)}
-            </ul> : <p className="mt-3 rounded-xl bg-[#f5f7f1] p-3 text-xs leading-6 text-[#718477]">لا توجد آيات مسجلة حالياً على أنها تحتاج إلى مراجعة. استمر في جلسات التسميع لتحديث هذا السجل.</p>}
-            {weeklyStats.needsReview.length > 0 && <p className="mt-2 text-[11px] leading-5 text-[#849187]">تظهر هنا حتى 8 آيات، وفق أحدث تقييم محفوظ لكل آية. أعد اختبارها من جلسة التسميع المعتادة.</p>}
+            </ul> : <p className="mt-3 rounded-xl bg-[#f5f7f1] p-3 text-xs leading-6 text-[#68786d]">لا توجد آيات مسجلة حالياً على أنها تحتاج إلى مراجعة. استمر في جلسات التسميع لتحديث هذا السجل.</p>}
+            {weeklyStats.needsReview.length > 0 && <p className="mt-2 text-[11px] leading-5 text-[#68786d]">تظهر هنا حتى 8 آيات، وفق أحدث تقييم محفوظ لكل آية. أعد اختبارها من جلسة التسميع المعتادة.</p>}
           </div>
           <div className="mt-5 border-t border-[#edf0e9] pt-4">
-            <h3 className="text-sm font-bold text-[#315c43]">آخر محاولاتك</h3>
+            <h3 className="text-sm font-bold text-[#174c38]">آخر محاولاتك</h3>
             {weeklyStats.recentHistory.length ? <ul className="mt-2 divide-y divide-[#edf0e9]">
               {weeklyStats.recentHistory.map((item, index) => <li key={`${item.date}:${item.surah}:${item.ayah}:${index}`} className="flex items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="text-sm font-semibold text-[#315c43]">{item.surahName} · الآية {item.ayah}</p>
-                  <p className="mt-1 text-[11px] text-[#849187]">{item.date}</p>
+                  <p className="text-sm font-semibold text-[#174c38]">{item.surahName} · الآية {item.ayah}</p>
+                  <p className="mt-1 text-[11px] text-[#68786d]">{item.date}</p>
                 </div>
-                <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${item.rating === "mastered" ? "bg-[#eaf0e8] text-[#315c43]" : "bg-[#faf0df] text-[#80632d]"}`}>{item.rating === "mastered" ? "متقن" : "تحتاج مراجعة"}</span>
+                <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${item.rating === "mastered" ? "bg-[#e7efe7] text-[#174c38]" : "bg-[#faf0df] text-[#80632d]"}`}>{item.rating === "mastered" ? "متقن" : "تحتاج مراجعة"}</span>
               </li>)}
-            </ul> : <p className="mt-3 text-xs text-[#849187]">لم تسجل أي محاولة بعد. ستظهر نتائجك هنا بعد أول جلسة.</p>}
+            </ul> : <p className="mt-3 text-xs text-[#68786d]">لم تسجل أي محاولة بعد. ستظهر نتائجك هنا بعد أول جلسة.</p>}
           </div>
         </section>
 
-        {!questionKeys.length && !finished && <section className="rounded-2xl border border-[#e5e9df] bg-white p-5">
-          <h2 className="font-bold text-[#315c43]">إعداد جلسة التسميع</h2>
+        {!questionKeys.length && !finished && <section className="rounded-2xl border border-[#e1e7dd] bg-white p-5">
+          <h2 className="font-bold text-[#174c38]">إعداد جلسة التسميع</h2>
           <label htmlFor="test-surah" className="mb-2 mt-4 block text-sm font-semibold">اختر السورة</label>
-          <select id="test-surah" value={selected} onChange={(event) => setSelected(Number(event.target.value))} className="w-full rounded-xl border border-[#dfe6dc] bg-white px-4 py-3">
+          <select id="test-surah" value={selected} onChange={(event) => setSelected(Number(event.target.value))} className="w-full rounded-xl border border-[#e1e7dd] bg-white px-4 py-3">
             {surahs.map((surah) => <option key={surah.number} value={surah.number}>{surah.number}. {surah.name}</option>)}
           </select>
           <div className="mt-4 rounded-xl bg-[#f5f7f1] p-4">
-            <p className="text-sm font-bold text-[#315c43]">{currentSurah?.name ?? "السورة المحددة"}</p>
-            <p className="mt-1 text-xs leading-6 text-[#849187]">لديك {candidates.length} آية مسجلة كمحفوظة. {smartCandidates.length} آية ضمن قائمة أولوية المراجعة الذكية حالياً.</p>
+            <p className="text-sm font-bold text-[#174c38]">{currentSurah?.name ?? "السورة المحددة"}</p>
+            <p className="mt-1 text-xs leading-6 text-[#68786d]">لديك {candidates.length} آية مسجلة كمحفوظة. {smartCandidates.length} آية ضمن قائمة أولوية المراجعة الذكية حالياً.</p>
           </div>
           <fieldset className="mt-4">
-            <legend className="mb-2 text-sm font-semibold text-[#315c43]">طريقة اختيار الآيات</legend>
+            <legend className="mb-2 text-sm font-semibold text-[#174c38]">طريقة اختيار الآيات</legend>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${sessionMode === "smart" ? "border-[#719477] bg-[#f1f6ef]" : "border-[#e5e9df]"}`}>
-                <input type="radio" name="session-mode" value="smart" checked={sessionMode === "smart"} onChange={() => setSessionMode("smart")} className="mt-1 accent-[#315c43]" />
-                <span><span className="block text-sm font-bold text-[#315c43]">مراجعة ذكية</span><span className="mt-1 block text-xs leading-5 text-[#849187]">تبدأ بالآيات المستحقة والمتأخرة والتي احتاجت مراجعة سابقاً.</span></span>
+              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${sessionMode === "smart" ? "border-[#719477] bg-[#f1f6ef]" : "border-[#e1e7dd]"}`}>
+                <input type="radio" name="session-mode" value="smart" checked={sessionMode === "smart"} onChange={() => setSessionMode("smart")} className="mt-1 accent-[#174c38]" />
+                <span><span className="block text-sm font-bold text-[#174c38]">مراجعة ذكية</span><span className="mt-1 block text-xs leading-5 text-[#68786d]">تبدأ بالآيات المستحقة والمتأخرة والتي احتاجت مراجعة سابقاً.</span></span>
               </label>
-              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${sessionMode === "random" ? "border-[#719477] bg-[#f1f6ef]" : "border-[#e5e9df]"}`}>
-                <input type="radio" name="session-mode" value="random" checked={sessionMode === "random"} onChange={() => setSessionMode("random")} className="mt-1 accent-[#315c43]" />
-                <span><span className="block text-sm font-bold text-[#315c43]">اختيار عشوائي</span><span className="mt-1 block text-xs leading-5 text-[#849187]">اختبر آيات مختلفة من كامل محفوظك في السورة.</span></span>
+              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${sessionMode === "random" ? "border-[#719477] bg-[#f1f6ef]" : "border-[#e1e7dd]"}`}>
+                <input type="radio" name="session-mode" value="random" checked={sessionMode === "random"} onChange={() => setSessionMode("random")} className="mt-1 accent-[#174c38]" />
+                <span><span className="block text-sm font-bold text-[#174c38]">اختيار عشوائي</span><span className="mt-1 block text-xs leading-5 text-[#68786d]">اختبر آيات مختلفة من كامل محفوظك في السورة.</span></span>
               </label>
             </div>
           </fieldset>
-          {loading && <p className="mt-3 text-xs text-[#849187]">جارٍ تحميل فهرس السور...</p>}
+          {loading && <p className="mt-3 text-xs text-[#68786d]">جارٍ تحميل فهرس السور...</p>}
           {error && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{error}</p>}
-          <button type="button" disabled={loading || loadingAyahs || !candidates.length} onClick={startTest} className="mt-5 w-full rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{loadingAyahs ? "جارٍ إعداد الأسئلة..." : "ابدأ التسميع"}</button>
-          <p className="mt-3 text-center text-xs text-[#849187]">لا تظهر إلا الآيات التي سبق أن علّمتها كمحفوظة.</p>
+          <button type="button" disabled={loading || loadingAyahs || !candidates.length} onClick={startTest} className="mt-5 w-full rounded-full bg-[#174c38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{loadingAyahs ? "جارٍ إعداد الأسئلة..." : "ابدأ التسميع"}</button>
+          <p className="mt-3 text-center text-xs text-[#68786d]">لا تظهر إلا الآيات التي سبق أن علّمتها كمحفوظة.</p>
         </section>}
 
-        {questionKeys.length > 0 && !finished && currentAyahNumber !== null && <section className="rounded-2xl border border-[#e5e9df] bg-white p-5 sm:p-6">
+        {questionKeys.length > 0 && !finished && currentAyahNumber !== null && <section className="rounded-2xl border border-[#e1e7dd] bg-white p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
-            <span className="rounded-full bg-[#eaf0e8] px-3 py-1.5 text-xs font-semibold text-[#315c43]">{currentSurah?.name} · الآية {currentAyahNumber}</span>
-            <span className="text-xs tabular-nums text-[#849187]">السؤال {position + 1} من {questionKeys.length}</span>
+            <span className="rounded-full bg-[#e7efe7] px-3 py-1.5 text-xs font-semibold text-[#174c38]">{currentSurah?.name} · الآية {currentAyahNumber}</span>
+            <span className="text-xs tabular-nums text-[#68786d]">السؤال {position + 1} من {questionKeys.length}</span>
           </div>
           <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#edf1e9]"><div className="h-full rounded-full bg-[#719477]" style={{ width: `${((position + 1) / questionKeys.length) * 100}%` }} /></div>
           <div className="my-8 rounded-2xl bg-[#f5f7f1] px-4 py-10 text-center">
-            <p className="text-sm font-semibold text-[#315c43]">استحضر الآية من حفظك</p>
-            <p className="mt-3 text-sm leading-7 text-[#718477]">حاول تسميع الآية بصوت مسموع قبل كشف النص، ثم قارن تلاوتك بالنص.</p>
+            <p className="text-sm font-semibold text-[#174c38]">استحضر الآية من حفظك</p>
+            <p className="mt-3 text-sm leading-7 text-[#68786d]">حاول تسميع الآية بصوت مسموع قبل كشف النص، ثم قارن تلاوتك بالنص.</p>
             {revealed ? <p className="mt-6 text-right text-[25px] leading-[2.2] text-[#243d30]">{currentAyah?.text ?? "تعذر العثور على نص الآية."}</p> : <div className="mt-6 text-3xl tracking-[0.4em] text-[#b8c7b8]">•••••</div>}
           </div>
-          <div className="mb-5 rounded-2xl border border-[#e5e9df] p-4">
+          <div className="mb-5 rounded-2xl border border-[#e1e7dd] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-bold text-[#315c43]">التسميع عبر الميكروفون</p>
-              <span className="text-xs text-[#849187]">{!speechSupported ? "غير مدعوم في هذا المتصفح" : speechStatus === "listening" ? "يستمع الآن..." : speechStatus === "ended" ? "انتهى الالتقاط" : speechStatus === "error" ? "تعذر الالتقاط" : "جاهز"}</span>
+              <p className="text-sm font-bold text-[#174c38]">التسميع عبر الميكروفون</p>
+              <span className="text-xs text-[#68786d]">{!speechSupported ? "غير مدعوم في هذا المتصفح" : speechStatus === "listening" ? "يستمع الآن..." : speechStatus === "ended" ? "انتهى الالتقاط" : speechStatus === "error" ? "تعذر الالتقاط" : "جاهز"}</span>
             </div>
-            <p className="mt-2 text-xs leading-6 text-[#849187]">اضغط للبدء وتحدث بالآية. قد يعتمد التعرف على خدمة المتصفح أو النظام وقد يحتاج إلى الإنترنت؛ لا يرسل التطبيق تسجيلاً صوتياً إلى خادمه، لكن لا يمكن ضمان أن المعالجة الصوتية محلية.</p>
+            <p className="mt-2 text-xs leading-6 text-[#68786d]">اضغط للبدء وتحدث بالآية. قد يعتمد التعرف على خدمة المتصفح أو النظام وقد يحتاج إلى الإنترنت؛ لا يرسل التطبيق تسجيلاً صوتياً إلى خادمه، لكن لا يمكن ضمان أن المعالجة الصوتية محلية.</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {speechStatus === "listening" ? <button type="button" onClick={stopListening} className="rounded-full bg-[#80632d] px-4 py-2.5 text-sm font-semibold text-white">إيقاف الاستماع</button> : <button type="button" disabled={!speechSupported} onClick={startListening} className="rounded-full bg-[#175c40] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">ابدأ التسميع الصوتي</button>}
-              {transcript && <button type="button" onClick={() => { setTranscript(""); setSpeechError(""); setSpeechStatus("idle"); }} className="rounded-full border border-[#dfe6dc] px-4 py-2.5 text-sm text-[#718477]">مسح النص</button>}
+              {speechStatus === "listening" ? <button type="button" onClick={stopListening} className="rounded-full bg-[#80632d] px-4 py-2.5 text-sm font-semibold text-white">إيقاف الاستماع</button> : <button type="button" disabled={!speechSupported} onClick={startListening} className="rounded-full bg-[#174c38] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">ابدأ التسميع الصوتي</button>}
+              {transcript && <button type="button" onClick={() => { setTranscript(""); setSpeechError(""); setSpeechStatus("idle"); }} className="rounded-full border border-[#e1e7dd] px-4 py-2.5 text-sm text-[#68786d]">مسح النص</button>}
             </div>
             {speechError && <p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-6 text-amber-800">{speechError}</p>}
             {transcript && <div className="mt-3 rounded-xl bg-[#f5f7f1] p-3">
               <p className="text-xs font-semibold text-[#688271]">النص الذي تعرّف عليه المتصفح</p>
               <p className="mt-2 text-base leading-8 text-[#243d30]">{transcript}</p>
             </div>}
-            {!speechSupported && <p className="mt-2 text-xs text-[#849187]">طريقة التسميع اليدوي تبقى متاحة أدناه.</p>}
+            {!speechSupported && <p className="mt-2 text-xs text-[#68786d]">طريقة التسميع اليدوي تبقى متاحة أدناه.</p>}
           </div>
-          {!revealed ? <button type="button" onClick={() => setRevealed(true)} className="w-full rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white">اكشف نص الآية وقارن</button> : <div>
+          {!revealed ? <button type="button" onClick={() => setRevealed(true)} className="w-full rounded-full bg-[#174c38] px-5 py-3 text-sm font-semibold text-white">اكشف نص الآية وقارن</button> : <div>
             {currentAyah?.audio && <audio controls preload="none" src={currentAyah.audio} className="mb-4 w-full" aria-label="استمع إلى تلاوة الآية للمقارنة" />}
-            {transcript && currentAyah?.text && <div className="mb-5 rounded-xl border border-[#e5e9df] p-4">
-              <p className="text-sm font-bold text-[#315c43]">مقارنة تقريبية للكلمات</p>
-              <p className="mt-1 text-xs leading-6 text-[#849187]">هذه مقارنة نصية آلية غير دقيقة بالضرورة؛ قد يخطئ التعرف الصوتي، ولا تقيس التجويد أو صحة التلاوة شرعياً.</p>
+            {transcript && currentAyah?.text && <div className="mb-5 rounded-xl border border-[#e1e7dd] p-4">
+              <p className="text-sm font-bold text-[#174c38]">مقارنة تقريبية للكلمات</p>
+              <p className="mt-1 text-xs leading-6 text-[#68786d]">هذه مقارنة نصية آلية غير دقيقة بالضرورة؛ قد يخطئ التعرف الصوتي، ولا تقيس التجويد أو صحة التلاوة شرعياً.</p>
               {(() => {
                 const comparison = compareRecitation(currentAyah.text, transcript);
                 return <>
                   <p className="mt-3 text-xs font-semibold text-[#688271]">تطابق {comparison.matched} من {comparison.total} كلمة بحسب ترتيب الكلمات</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {comparison.rows.map((row, index) => <span key={index} className={`rounded-lg px-2 py-1 text-sm ${row.status === "matched" ? "bg-[#e5efe4] text-[#315c43]" : row.status === "missing" ? "bg-[#faf0df] text-[#80632d]" : "bg-[#e8edf7] text-[#40577c]"}`}>{row.status === "extra" ? `+ ${row.word}` : row.status === "missing" ? `− ${row.word}` : row.word}</span>)}
+                    {comparison.rows.map((row, index) => <span key={index} className={`rounded-lg px-2 py-1 text-sm ${row.status === "matched" ? "bg-[#e5efe4] text-[#174c38]" : row.status === "missing" ? "bg-[#faf0df] text-[#80632d]" : "bg-[#e8edf7] text-[#40577c]"}`}>{row.status === "extra" ? `+ ${row.word}` : row.status === "missing" ? `− ${row.word}` : row.word}</span>)}
                   </div>
-                  {comparison.extra > 0 && <p className="mt-2 text-xs text-[#849187]">كلمات إضافية في النص المسموع: {comparison.extra}</p>}
+                  {comparison.extra > 0 && <p className="mt-2 text-xs text-[#68786d]">كلمات إضافية في النص المسموع: {comparison.extra}</p>}
                 </>;
               })()}
             </div>}
-            <p className="mb-3 text-center text-sm font-semibold text-[#315c43]">كيف كان تسميعك؟</p>
+            <p className="mb-3 text-center text-sm font-semibold text-[#174c38]">كيف كان تسميعك؟</p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <button type="button" onClick={() => recordAnswer("mastered")} className="rounded-xl bg-[#e5efe4] px-4 py-3 text-sm font-bold text-[#315c43]">متقن · أديتها بشكل صحيح</button>
+              <button type="button" onClick={() => recordAnswer("mastered")} className="rounded-xl bg-[#e5efe4] px-4 py-3 text-sm font-bold text-[#174c38]">متقن · أديتها بشكل صحيح</button>
               <button type="button" onClick={() => recordAnswer("retry")} className="rounded-xl bg-[#faf0df] px-4 py-3 text-sm font-bold text-[#80632d]">أحتاج إلى مراجعة</button>
             </div>
           </div>}
-          <button type="button" onClick={resetTest} className="mt-5 w-full rounded-full border border-[#dfe6dc] px-4 py-2.5 text-xs text-[#718477]">إنهاء الجلسة</button>
+          <button type="button" onClick={resetTest} className="mt-5 w-full rounded-full border border-[#e1e7dd] px-4 py-2.5 text-xs text-[#68786d]">إنهاء الجلسة</button>
         </section>}
 
-        {finished && <section className="rounded-2xl border border-[#e5e9df] bg-white p-6 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#eaf0e8] text-2xl text-[#52765a]">✓</div>
-          <h2 className="mt-4 text-2xl font-bold text-[#315c43]">انتهت جلسة التسميع</h2>
-          <p className="mt-2 text-sm text-[#718477]">أجبت عن {testedCount} آيات، وأتقنت {masteredCount} منها.</p>
+        {finished && <section className="rounded-2xl border border-[#e1e7dd] bg-white p-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e7efe7] text-2xl text-[#52765a]">✓</div>
+          <h2 className="mt-4 text-2xl font-bold text-[#174c38]">انتهت جلسة التسميع</h2>
+          <p className="mt-2 text-sm text-[#68786d]">أجبت عن {testedCount} آيات، وأتقنت {masteredCount} منها.</p>
           <div className="mt-5 h-3 overflow-hidden rounded-full bg-[#edf1e9]"><div className="h-full rounded-full bg-[#719477]" style={{ width: `${testedCount ? (masteredCount / testedCount) * 100 : 0}%` }} /></div>
-          <p className="mt-3 text-sm font-bold text-[#315c43]">{testedCount ? Math.round((masteredCount / testedCount) * 100) : 0}% إتقان في هذه الجلسة</p>
-          <p className="mt-3 text-xs leading-6 text-[#849187]">تم تحديث مواعيد المراجعة وفق تقييمك. الآيات التي تحتاج إلى مراجعة ستعود خلال يوم، والآيات المتقنة تنتقل إلى الفاصل التالي.</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={resetTest} className="rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white">جلسة جديدة</button><Link href="/quran/progress" className="rounded-full border border-[#dfe6dc] px-5 py-3 text-sm font-semibold text-[#315c43]">عرض إنجاز الحفظ</Link></div>
+          <p className="mt-3 text-sm font-bold text-[#174c38]">{testedCount ? Math.round((masteredCount / testedCount) * 100) : 0}% إتقان في هذه الجلسة</p>
+          <p className="mt-3 text-xs leading-6 text-[#68786d]">تم تحديث مواعيد المراجعة وفق تقييمك. الآيات التي تحتاج إلى مراجعة ستعود خلال يوم، والآيات المتقنة تنتقل إلى الفاصل التالي.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={resetTest} className="rounded-full bg-[#174c38] px-5 py-3 text-sm font-semibold text-white">جلسة جديدة</button><Link href="/quran/progress" className="rounded-full border border-[#e1e7dd] px-5 py-3 text-sm font-semibold text-[#174c38]">عرض إنجاز الحفظ</Link></div>
         </section>}
 
-        <p className="mt-5 text-center text-xs leading-6 text-[#8a968c]">التقييم النهائي يعتمد على مراجعتك الشخصية. تفريغ الكلام ومقارنة الكلمات مساعدان تقريبيان فقط ولا يصححان التجويد أو يحكمان على صحة التلاوة. تُحفظ نتائج الجلسات ومواعيد المراجعة على هذا الجهاز.</p>
+        <p className="mt-5 text-center text-xs leading-6 text-[#68786d]">التقييم النهائي يعتمد على مراجعتك الشخصية. تفريغ الكلام ومقارنة الكلمات مساعدان تقريبيان فقط ولا يصححان التجويد أو يحكمان على صحة التلاوة. تُحفظ نتائج الجلسات ومواعيد المراجعة على هذا الجهاز.</p>
       </div>
     </main>
   );

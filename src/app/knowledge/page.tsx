@@ -106,28 +106,28 @@ export default function KnowledgePage() {
   }, [category, query]);
 
   return (
-    <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 py-8 text-[#24372d]">
-      <Link href="/" className="text-sm font-semibold text-[#718176] hover:text-[#315c43]">← العودة إلى الرئيسية</Link>
+    <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 py-8 text-[#1d3027]">
+      <Link href="/" className="text-sm font-semibold text-[#68786d] hover:text-[#174c38]">← العودة إلى الرئيسية</Link>
       <header className="mb-7 mt-8">
         <p className="mb-2 text-sm font-medium text-[#8b9b70]">سَكِينَة · تعلّم على أساس موثوق</p>
         <h1 className="text-3xl font-bold">العلم الشرعي</h1>
-        <p className="mt-2 text-sm leading-7 text-[#718176]">مكتبة تمهيدية تجمع موضوعات من القرآن والحديث والفقه والسيرة والأخلاق، مع إظهار المصدر والتنبيه إلى مواضع الاختلاف.</p>
+        <p className="mt-2 text-sm leading-7 text-[#68786d]">مكتبة تمهيدية تجمع موضوعات من القرآن والحديث والفقه والسيرة والأخلاق، مع إظهار المصدر والتنبيه إلى مواضع الاختلاف.</p>
       </header>
 
-      <section className="mb-4 rounded-2xl border border-[#e1e9df] bg-white p-4 shadow-sm">
+      <section className="mb-4 rounded-2xl border border-[#e1e7dd] bg-white p-4 shadow-sm">
         <label htmlFor="madhhab-select" className="mb-2 block text-sm font-semibold">مذهبك المفضّل</label>
-        <select id="madhhab-select" value={madhhab} onChange={(event) => changeMadhhab(event.target.value as Madhhab)} className="w-full rounded-xl border border-[#dce5d9] bg-white px-4 py-3 text-sm">
+        <select id="madhhab-select" value={madhhab} onChange={(event) => changeMadhhab(event.target.value as Madhhab)} className="w-full rounded-xl border border-[#e1e7dd] bg-white px-4 py-3 text-sm">
           {madhahib.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
-        <p className="mt-2 text-xs leading-6 text-[#849187]">يُحفظ اختيارك على هذا الجهاز لتسهيل تخصيص المحتوى لاحقاً. لا يعني هذا أن كل مادة معروضة هنا مبنية على مذهبك؛ ستُذكر نسبة الأحكام للمذاهب عند توفر توثيقها.</p>
+        <p className="mt-2 text-xs leading-6 text-[#68786d]">يُحفظ اختيارك على هذا الجهاز لتسهيل تخصيص المحتوى لاحقاً. لا يعني هذا أن كل مادة معروضة هنا مبنية على مذهبك؛ ستُذكر نسبة الأحكام للمذاهب عند توفر توثيقها.</p>
       </section>
 
-      <section className="rounded-2xl border border-[#e1e9df] bg-white p-4 shadow-sm">
+      <section className="rounded-2xl border border-[#e1e7dd] bg-white p-4 shadow-sm">
         <label htmlFor="knowledge-search" className="mb-2 block text-sm font-semibold">ابحث في المكتبة</label>
-        <input id="knowledge-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="مثلاً: الصلاة، النية، الرحمة..." className="w-full rounded-xl border border-[#dce5d9] bg-white px-4 py-3 text-sm outline-none focus:border-[#789779]" />
+        <input id="knowledge-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="مثلاً: الصلاة، النية، الرحمة..." className="w-full rounded-xl border border-[#e1e7dd] bg-white px-4 py-3 text-sm outline-none focus:border-[#789779]" />
         <div className="mt-3 flex flex-wrap gap-2">
           {categories.map((item) => (
-            <button key={item} type="button" onClick={() => setCategory(item)} className={`rounded-full px-3 py-2 text-xs font-semibold transition ${category === item ? "bg-[#315c43] text-white" : "bg-[#edf2e9] text-[#617568] hover:bg-[#e2ebdf]"}`}>
+            <button key={item} type="button" onClick={() => setCategory(item)} className={`rounded-full px-3 py-2 text-xs font-semibold transition ${category === item ? "bg-[#174c38] text-white" : "bg-[#edf2e9] text-[#617568] hover:bg-[#e2ebdf]"}`}>
               {item}
             </button>
           ))}
@@ -136,28 +136,28 @@ export default function KnowledgePage() {
 
       <div className="mb-3 mt-6 flex items-center justify-between">
         <h2 className="font-bold">موضوعات المكتبة</h2>
-        <span className="text-xs text-[#849187]">{filtered.length} موضوع</span>
+        <span className="text-xs text-[#68786d]">{filtered.length} موضوع</span>
       </div>
 
       <section className="space-y-3">
         {filtered.map((entry) => {
           const isOpen = expanded === entry.id;
           return (
-            <article key={entry.id} className="overflow-hidden rounded-2xl border border-[#e1e9df] bg-white shadow-sm">
+            <article key={entry.id} className="overflow-hidden rounded-2xl border border-[#e1e7dd] bg-white shadow-sm">
               <button type="button" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : entry.id)} className="flex w-full items-start justify-between gap-4 p-4 text-right">
                 <div>
                   <span className="text-[11px] font-semibold text-[#9a762f]">{entry.category}</span>
                   <h3 className="mt-1 font-bold">{entry.title}</h3>
-                  <p className="mt-1 text-sm leading-6 text-[#718176]">{entry.summary}</p>
+                  <p className="mt-1 text-sm leading-6 text-[#68786d]">{entry.summary}</p>
                 </div>
                 <span className="mt-2 text-lg text-[#8b9b70]">{isOpen ? "−" : "+"}</span>
               </button>
               {isOpen && (
-                <div className="border-t border-[#edf0e9] bg-[#fbfcf9] px-4 py-4">
+                <div className="border-t border-[#edf0e9] bg-[#ffffff] px-4 py-4">
                   <p className="text-sm leading-8 text-[#354b3d]">{entry.content}</p>
                   <div className="mt-4 rounded-xl bg-[#f0f3ec] p-3">
                     <p className="text-xs font-bold text-[#55765b]">المصدر</p>
-                    <p className="mt-1 text-xs leading-6 text-[#718176]">{entry.source}</p>
+                    <p className="mt-1 text-xs leading-6 text-[#68786d]">{entry.source}</p>
                   </div>
                   {entry.note && <p className="mt-3 text-xs leading-6 text-[#9a762f]">{entry.note}</p>}
                 </div>
@@ -166,14 +166,14 @@ export default function KnowledgePage() {
           );
         })}
         {filtered.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-[#dce5d9] p-8 text-center text-sm text-[#849187]">لا توجد نتائج مطابقة. جرّب كلمة أخرى أو اختر تصنيفاً مختلفاً.</div>
+          <div className="rounded-2xl border border-dashed border-[#e1e7dd] p-8 text-center text-sm text-[#68786d]">لا توجد نتائج مطابقة. جرّب كلمة أخرى أو اختر تصنيفاً مختلفاً.</div>
         )}
       </section>
 
       <section className="mt-7 rounded-2xl border border-[#e4e9df] bg-[#f3f6f0] p-4">
-        <h2 className="font-bold text-[#315c43]">منهج سكينة في نقل العلم</h2>
-        <p className="mt-2 text-xs text-[#718176]">المذهب المفضّل المحفوظ: {madhhab}. سيُستخدم كتفضيل للعرض، لا كبديل عن توثيق الحكم ومصدره.</p>
-        <ul className="mt-2 list-inside list-disc space-y-2 text-xs leading-6 text-[#718176]">
+        <h2 className="font-bold text-[#174c38]">منهج سكينة في نقل العلم</h2>
+        <p className="mt-2 text-xs text-[#68786d]">المذهب المفضّل المحفوظ: {madhhab}. سيُستخدم كتفضيل للعرض، لا كبديل عن توثيق الحكم ومصدره.</p>
+        <ul className="mt-2 list-inside list-disc space-y-2 text-xs leading-6 text-[#68786d]">
           <li>ذكر المصدر قدر الإمكان، وعدم نسبة حديث أو قول بلا توثيق.</li>
           <li>تمييز المسائل المتفق عليها عن المسائل التي وقع فيها خلاف معتبر.</li>
           <li>عدم تقديم المحتوى التعليمي العام على أنه فتوى شخصية.</li>
@@ -182,8 +182,8 @@ export default function KnowledgePage() {
       </section>
 
       <div className="mt-7 flex flex-wrap gap-3">
-        <Link href="/quran" className="rounded-xl bg-[#315c43] px-4 py-3 text-sm font-semibold text-white">الانتقال إلى القرآن الكريم</Link>
-        <Link href="/worship" className="rounded-xl border border-[#dce5d9] px-4 py-3 text-sm font-semibold text-[#55765b]">العبادات والأذكار</Link>
+        <Link href="/quran" className="rounded-xl bg-[#174c38] px-4 py-3 text-sm font-semibold text-white">الانتقال إلى القرآن الكريم</Link>
+        <Link href="/worship" className="rounded-xl border border-[#e1e7dd] px-4 py-3 text-sm font-semibold text-[#55765b]">العبادات والأذكار</Link>
       </div>
     </main>
   );

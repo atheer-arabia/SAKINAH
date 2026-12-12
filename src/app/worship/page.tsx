@@ -317,11 +317,11 @@ export default function WorshipPage() {
   }
 
   return (
-    <main dir="rtl" className="mx-auto w-full max-w-3xl px-4 py-8 text-[#24372d]">
+    <main dir="rtl" className="mx-auto w-full max-w-3xl px-4 py-8 text-[#1d3027]">
       <header className="mb-7">
         <p className="mb-2 text-sm font-medium text-[#8b9b70]">سَكِينَة · رفيق المسلم اليومي</p>
         <h1 className="text-3xl font-bold tracking-tight">الأذكار اليومية</h1>
-        <p className="mt-2 text-sm leading-7 text-[#718176]">
+        <p className="mt-2 text-sm leading-7 text-[#68786d]">
           أذكار الصباح والمساء مع عدّاد يومي يُعاد تلقائياً مع بداية يوم جديد، ويحفظ تقدمك على هذا الجهاز.
         </p>
       </header>
@@ -329,39 +329,39 @@ export default function WorshipPage() {
       <section className="mb-5 rounded-2xl border border-[#dce7d9] bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-bold text-[#315c43]">ربط الورد بمواقيت الصلاة</h2>
-            <p className="mt-1 text-xs leading-6 text-[#718176]">حدّد توقيتاً مقترحاً لأذكار الصباح والمساء. تُحسب المواعيد من مواقيت الصلاة المحفوظة على جهازك.</p>
+            <h2 className="font-bold text-[#174c38]">ربط الورد بمواقيت الصلاة</h2>
+            <p className="mt-1 text-xs leading-6 text-[#68786d]">حدّد توقيتاً مقترحاً لأذكار الصباح والمساء. تُحسب المواعيد من مواقيت الصلاة المحفوظة على جهازك.</p>
           </div>
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${prayerCache ? "bg-[#eaf2e8] text-[#315c43]" : "bg-[#f5f0e5] text-[#8a6a31]"}`}>
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${prayerCache ? "bg-[#eaf2e8] text-[#174c38]" : "bg-[#f5f0e5] text-[#8a6a31]"}`}>
             {prayerCache ? "مواقيت اليوم متاحة" : "يلزم تحديث المواقيت"}
           </span>
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl bg-[#f7f9f5] p-3">
-            <label htmlFor="morning-anchor" className="block text-sm font-semibold text-[#315c43]">أذكار الصباح بعد</label>
-            <select id="morning-anchor" value={reminderSettings.morningAnchor} onChange={(event) => setReminderSettings((current) => ({ ...current, morningAnchor: event.target.value as "Fajr" | "Sunrise" }))} className="mt-2 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
+            <label htmlFor="morning-anchor" className="block text-sm font-semibold text-[#174c38]">أذكار الصباح بعد</label>
+            <select id="morning-anchor" value={reminderSettings.morningAnchor} onChange={(event) => setReminderSettings((current) => ({ ...current, morningAnchor: event.target.value as "Fajr" | "Sunrise" }))} className="mt-2 w-full rounded-lg border border-[#e1e7dd] bg-white p-2.5 text-sm">
               <option value="Fajr">الفجر</option>
               <option value="Sunrise">الشروق</option>
             </select>
-            <label htmlFor="morning-offset" className="mt-3 block text-xs text-[#718176]">التأخير بعد الموعد</label>
-            <select id="morning-offset" value={reminderSettings.morningOffset} onChange={(event) => setReminderSettings((current) => ({ ...current, morningOffset: Number(event.target.value) }))} className="mt-1 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
+            <label htmlFor="morning-offset" className="mt-3 block text-xs text-[#68786d]">التأخير بعد الموعد</label>
+            <select id="morning-offset" value={reminderSettings.morningOffset} onChange={(event) => setReminderSettings((current) => ({ ...current, morningOffset: Number(event.target.value) }))} className="mt-1 w-full rounded-lg border border-[#e1e7dd] bg-white p-2.5 text-sm">
               <option value={0}>مباشرة</option><option value={15}>15 دقيقة</option><option value={20}>20 دقيقة</option><option value={30}>30 دقيقة</option><option value={60}>ساعة</option>
             </select>
-            <p className="mt-2 text-xs text-[#849187]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.morningAnchor], reminderSettings.morningOffset, currentDate))}</p>
+            <p className="mt-2 text-xs text-[#68786d]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.morningAnchor], reminderSettings.morningOffset, currentDate))}</p>
           </div>
 
           <div className="rounded-xl bg-[#f7f9f5] p-3">
-            <label htmlFor="evening-anchor" className="block text-sm font-semibold text-[#315c43]">أذكار المساء بعد</label>
-            <select id="evening-anchor" value={reminderSettings.eveningAnchor} onChange={(event) => setReminderSettings((current) => ({ ...current, eveningAnchor: event.target.value as "Asr" | "Maghrib" }))} className="mt-2 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
+            <label htmlFor="evening-anchor" className="block text-sm font-semibold text-[#174c38]">أذكار المساء بعد</label>
+            <select id="evening-anchor" value={reminderSettings.eveningAnchor} onChange={(event) => setReminderSettings((current) => ({ ...current, eveningAnchor: event.target.value as "Asr" | "Maghrib" }))} className="mt-2 w-full rounded-lg border border-[#e1e7dd] bg-white p-2.5 text-sm">
               <option value="Asr">العصر</option>
               <option value="Maghrib">المغرب</option>
             </select>
-            <label htmlFor="evening-offset" className="mt-3 block text-xs text-[#718176]">التأخير بعد الموعد</label>
-            <select id="evening-offset" value={reminderSettings.eveningOffset} onChange={(event) => setReminderSettings((current) => ({ ...current, eveningOffset: Number(event.target.value) }))} className="mt-1 w-full rounded-lg border border-[#dce5d9] bg-white p-2.5 text-sm">
+            <label htmlFor="evening-offset" className="mt-3 block text-xs text-[#68786d]">التأخير بعد الموعد</label>
+            <select id="evening-offset" value={reminderSettings.eveningOffset} onChange={(event) => setReminderSettings((current) => ({ ...current, eveningOffset: Number(event.target.value) }))} className="mt-1 w-full rounded-lg border border-[#e1e7dd] bg-white p-2.5 text-sm">
               <option value={0}>مباشرة</option><option value={15}>15 دقيقة</option><option value={20}>20 دقيقة</option><option value={30}>30 دقيقة</option><option value={60}>ساعة</option>
             </select>
-            <p className="mt-2 text-xs text-[#849187]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset, currentDate))}</p>
+            <p className="mt-2 text-xs text-[#68786d]">الموعد التقريبي: {formatClock(reminderDate(prayerCache?.timings?.[reminderSettings.eveningAnchor], reminderSettings.eveningOffset, currentDate))}</p>
           </div>
         </div>
 
@@ -378,19 +378,19 @@ export default function WorshipPage() {
             setReminderSettings((current) => ({ ...current, enabled: false }));
             setReminderStatus("لم يُمنح إذن الإشعارات. يمكنك تغيير الإذن من إعدادات المتصفح.");
           }
-        }} className="mt-4 w-full rounded-xl bg-[#315c43] px-4 py-3 text-sm font-semibold text-white">
+        }} className="mt-4 w-full rounded-xl bg-[#174c38] px-4 py-3 text-sm font-semibold text-white">
           {reminderSettings.enabled ? "إعادة تفعيل إذن التذكير" : "تفعيل تذكيرات الأذكار"}
         </button>
-        {reminderSettings.enabled && <button type="button" onClick={() => { setReminderSettings((current) => ({ ...current, enabled: false })); setReminderStatus("تم إيقاف تذكيرات الأذكار."); }} className="mt-2 w-full rounded-xl border border-[#dce5d9] px-4 py-2 text-sm font-semibold text-[#617568]">إيقاف التذكيرات</button>}
-        {statusText && <p role="status" className="mt-3 text-xs leading-6 text-[#718176]">{statusText}</p>}
+        {reminderSettings.enabled && <button type="button" onClick={() => { setReminderSettings((current) => ({ ...current, enabled: false })); setReminderStatus("تم إيقاف تذكيرات الأذكار."); }} className="mt-2 w-full rounded-xl border border-[#e1e7dd] px-4 py-2 text-sm font-semibold text-[#617568]">إيقاف التذكيرات</button>}
+        {statusText && <p role="status" className="mt-3 text-xs leading-6 text-[#68786d]">{statusText}</p>}
         <p className="mt-2 text-[11px] leading-5 text-[#9aa59a]">التنبيهات تعمل فقط أثناء بقاء صفحة الأذكار مفتوحة، وقد تتأثر بقيود المتصفح وتوفير الطاقة. لا تعمل كمنبّه خلفي مضمون. لا يُستخدم موقعك هنا؛ تُقرأ المواقيت المخزنة محلياً بعد إعدادها من صفحة الصلاة.</p>
         {!prayerCache && <Link href="/prayer" className="mt-3 inline-flex text-xs font-bold text-[#9a762f]">إعداد مواقيت الصلاة أولاً ←</Link>}
       </section>
 
       <Link href="/prayer" className="mb-5 flex items-center justify-between rounded-2xl border border-[#dce7d9] bg-[#eef4eb] p-4 transition hover:bg-[#e5efe2]">
         <div>
-          <p className="font-bold text-[#315c43]">مواقيت الصلاة واتجاه القبلة</p>
-          <p className="mt-1 text-xs text-[#718176]">حدّد موقعك لعرض المواقيت والاتجاه المحسوب</p>
+          <p className="font-bold text-[#174c38]">مواقيت الصلاة واتجاه القبلة</p>
+          <p className="mt-1 text-xs text-[#68786d]">حدّد موقعك لعرض المواقيت والاتجاه المحسوب</p>
         </div>
         <span className="text-xl text-[#9a762f]">←</span>
       </Link>
@@ -399,24 +399,24 @@ export default function WorshipPage() {
         <button
           type="button"
           onClick={() => setPeriod("morning")}
-          className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${period === "morning" ? "bg-white text-[#315c43] shadow-sm" : "text-[#718176]"}`}
+          className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${period === "morning" ? "bg-white text-[#174c38] shadow-sm" : "text-[#68786d]"}`}
         >
           أذكار الصباح
         </button>
         <button
           type="button"
           onClick={() => setPeriod("evening")}
-          className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${period === "evening" ? "bg-white text-[#315c43] shadow-sm" : "text-[#718176]"}`}
+          className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${period === "evening" ? "bg-white text-[#174c38] shadow-sm" : "text-[#68786d]"}`}
         >
           أذكار المساء
         </button>
       </div>
 
-      <section className="mb-6 rounded-2xl border border-[#e1e9df] bg-white p-4 shadow-sm">
+      <section className="mb-6 rounded-2xl border border-[#e1e7dd] bg-white p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">إنجاز الورد</p>
-            <p className="mt-1 text-xs text-[#849187]">{completed} من {total} أذكار مكتملة · {today}</p>
+            <p className="mt-1 text-xs text-[#68786d]">{completed} من {total} أذكار مكتملة · {today}</p>
           </div>
           <span className="text-lg font-bold tabular-nums text-[#52765a]">{Math.round((completed / total) * 100)}%</span>
         </div>
@@ -433,17 +433,17 @@ export default function WorshipPage() {
             <article key={item.id} className={`rounded-2xl border p-4 transition ${done ? "border-[#cbdcc9] bg-[#f5f8f2]" : "border-[#e5eae3] bg-white"}`}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold text-[#8b9b70]">الذكر {index + 1}</span>
-                <span className="text-xs text-[#849187]">المصدر: {item.source}</span>
+                <span className="text-xs text-[#68786d]">المصدر: {item.source}</span>
               </div>
               <p className="text-lg leading-[2.1] text-[#263d30]">{item.text}</p>
               {item.note && <p className="mt-2 text-xs text-[#9a8060]">{item.note}</p>}
               <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#e9eee7] pt-3">
-                <span className="text-sm text-[#718176]">التكرار: {item.count}</span>
+                <span className="text-sm text-[#68786d]">التكرار: {item.count}</span>
                 <button
                   type="button"
                   onClick={() => increment(item)}
                   disabled={done}
-                  className={`min-w-28 rounded-xl px-4 py-2.5 text-sm font-bold transition ${done ? "bg-[#e3ece0] text-[#55765b]" : "bg-[#315c43] text-white hover:bg-[#244a34]"}`}
+                  className={`min-w-28 rounded-xl px-4 py-2.5 text-sm font-bold transition ${done ? "bg-[#e3ece0] text-[#55765b]" : "bg-[#174c38] text-white hover:bg-[#244a34]"}`}
                 >
                   {done ? "اكتمل" : `تسبيح · ${count} / ${item.count}`}
                 </button>
@@ -454,8 +454,8 @@ export default function WorshipPage() {
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs leading-6 text-[#849187]">يُحفظ التقدم محلياً على جهازك، ولا يحتاج إلى إنشاء حساب.</p>
-        <button type="button" onClick={reset} className="rounded-xl border border-[#dce5d9] px-4 py-2 text-sm font-semibold text-[#617568] hover:bg-[#f4f7f2]">
+        <p className="text-xs leading-6 text-[#68786d]">يُحفظ التقدم محلياً على جهازك، ولا يحتاج إلى إنشاء حساب.</p>
+        <button type="button" onClick={reset} className="rounded-xl border border-[#e1e7dd] px-4 py-2 text-sm font-semibold text-[#617568] hover:bg-[#f4f7f2]">
           إعادة ضبط ورد اليوم
         </button>
       </div>
