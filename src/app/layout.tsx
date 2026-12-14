@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "سَكِينَة | رفيق المسلم اليومي",
-  description: "سكينة: رفيق المسلم اليومي للقرآن والعبادات والعلم الشرعي.",
+  description: "سكينة: رفيق المسلم اليومي للأذكار والأدعية وتنظيم الصلاة.",
   applicationName: "سَكِينَة",
   appleWebApp: {
     capable: true,

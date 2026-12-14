@@ -26,7 +26,7 @@ const REMINDER_SENT_KEY = "sakina.adhkar.reminders-sent.v1";
 
 const JOURNEY_GOALS_KEY = "sakina.journey.goals.v1";
 const JOURNEY_HISTORY_KEY = "sakina.journey.history.v1";
-const emptyJourneyGoals = { quran: false, adhkar: false, prayer: false, learning: false };
+const emptyJourneyGoals = { adhkar: false, prayer: false };
 
 function syncJourneyAdhkarGoal(completed: boolean) {
   if (!completed) return;
