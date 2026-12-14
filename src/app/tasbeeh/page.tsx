@@ -118,11 +118,16 @@ export default function TasbeehPage() {
   const isIstighfar = state.phrase === ISTIGHFAR;
   const todayTasbeeh = today ? summarizeDay(record, today).tasbeeh : 0;
 
-  function stopListening() {
+  // إيقاف المسار عبر المراجع فقط (آمن أثناء التنظيف عند المغادرة).
+  function teardownRecognition() {
     activeRef.current = false;
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
     recognition?.stop();
+  }
+
+  function stopListening() {
+    teardownRecognition();
     setListening(false);
   }
 
@@ -177,12 +182,15 @@ export default function TasbeehPage() {
     recognition.start();
   }
 
-  // يوقف الاستماع عند تغيير الذكر إلى غير الاستغفار، وعند مغادرة الصفحة.
+  // يوقف الاستماع عند مغادرة الصفحة. تغيير الذكر يوقفه من معالج الاختيار نفسه.
   useEffect(() => {
-    if (!isIstighfar) stopListening();
-    return () => stopListening();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isIstighfar]);
+    return () => {
+      activeRef.current = false;
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
+      recognition?.stop();
+    };
+  }, []);
 
   return (
     <main dir="rtl" className="mx-auto min-h-screen w-full max-w-xl px-4 py-8 text-[#1d3027]">
@@ -200,6 +208,8 @@ export default function TasbeehPage() {
           value={state.phrase}
           onChange={(event) => {
             const phrase = event.target.value;
+            // عند تغيير الذكر إلى غير الاستغفار يتوقف الاستماع فوراً.
+            if (phrase !== ISTIGHFAR) stopListening();
             mutateCounter((current) => ({ ...current, phrase }));
           }}
           className="mt-2 w-full rounded-xl border border-[#dfe5dc] bg-white p-3 text-center text-[#174c38]"
