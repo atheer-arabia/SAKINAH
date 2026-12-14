@@ -69,7 +69,7 @@ jobs:
           cat > /tmp/pw/check.mjs <<'EOF'
           import { chromium } from "playwright";
           const base = "http://localhost:3000";
-          const routes = ["/", "/quran", "/quran/review", "/quran/test", "/quran/progress", "/worship", "/journey", "/knowledge", "/prayer", "/backup"];
+          const routes = ["/", "/prayer", "/worship", "/journey", "/tasbeeh", "/deeds", "/backup"];
           // أخطاء الـhydration وأخطاء React الدنيا تُعد فشلاً. أخطاء الشبكة والتحذيرات تُطبع فقط.
           const fatalPattern = /hydrat|Minified React error|did not match|Text content does not match/i;
           const browser = await chromium.launch({ channel: "chrome" });
@@ -90,7 +90,7 @@ jobs:
             if (fatal.length) failures.push(`${route}: ${fatal.join(" | ")}`);
             if (route === "/") {
               const result = await page.evaluate(() => {
-                const links = [...document.querySelectorAll("a")].filter((a) => /\/(quran|worship|knowledge|journey)$/.test(a.getAttribute("href") || ""));
+                const links = [...document.querySelectorAll("a")].filter((a) => /\/(prayer|worship|tasbeeh|deeds|journey)$/.test(a.getAttribute("href") || ""));
                 const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
                 return {
                   sectionLinks: links.length,
@@ -101,7 +101,7 @@ jobs:
               });
               await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
               console.log(JSON.stringify(result));
-              if (!(result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
+              if (!(result.sectionLinks >= 5 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
                 failures.push("/: home styling check failed");
               }
             }
