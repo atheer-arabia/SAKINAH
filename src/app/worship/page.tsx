@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { readStoredRaw, useClientValue, useStoredRaw, useStoredState, writeStoredRaw } from "../../lib/browser-state";
+import { useClientValue, useStoredRaw, useStoredState, writeStoredRaw } from "../../lib/browser-state";
+import { updateWorshipRecord } from "../../lib/worship-store";
+import { setAdhkar } from "../../lib/worship-record";
 
 type Dhikr = {
   id: string;
@@ -24,26 +26,6 @@ const PRAYER_CACHE_KEY = "sakina.prayer-times.v1";
 const REMINDER_SETTINGS_KEY = "sakina.adhkar.reminder-settings.v1";
 const REMINDER_SENT_KEY = "sakina.adhkar.reminders-sent.v1";
 
-const JOURNEY_GOALS_KEY = "sakina.journey.goals.v1";
-const JOURNEY_HISTORY_KEY = "sakina.journey.history.v1";
-const emptyJourneyGoals = { adhkar: false, prayer: false };
-
-function syncJourneyAdhkarGoal(completed: boolean) {
-  if (!completed) return;
-  const today = localDateKey();
-  try {
-    const savedGoals = JSON.parse(localStorage.getItem(JOURNEY_GOALS_KEY) || "null");
-    const goals = { ...emptyJourneyGoals, ...(savedGoals?.date === today ? savedGoals.goals : {}), adhkar: true };
-    localStorage.setItem(JOURNEY_GOALS_KEY, JSON.stringify({ date: today, goals }));
-    const savedHistory = JSON.parse(localStorage.getItem(JOURNEY_HISTORY_KEY) || "[]");
-    const history = Array.isArray(savedHistory) ? savedHistory.filter((item) => item && item.date !== today) : [];
-    history.push({ date: today, goals });
-    history.sort((a, b) => a.date.localeCompare(b.date));
-    localStorage.setItem(JOURNEY_HISTORY_KEY, JSON.stringify(history.slice(-90)));
-  } catch {
-    // يظل إنجاز الأذكار محفوظاً في سجل الأذكار حتى إن تعذر تحديث الرحلة.
-  }
-}
 const DEFAULT_REMINDERS: ReminderSettings = {
   enabled: false,
   morningAnchor: "Fajr",
@@ -138,8 +120,6 @@ const evening: Dhikr[] = morning.map((item) =>
     : item
 );
 
-const COMPLETION_HISTORY_KEY = "sakina.adhkar.completion-history.v1";
-
 type DailyRecord = { date: string; counts: Record<string, number> };
 const EMPTY_DAILY: DailyRecord = { date: "", counts: {} };
 
@@ -194,23 +174,6 @@ function parseDailyRecord(raw: string | null): DailyRecord {
     };
   } catch {
     return EMPTY_DAILY;
-  }
-}
-
-// يُسجَّل اكتمال الورد في سجل الأذكار، ويُحدَّث هذا السجل عند كل زيادة تُكمل الورد.
-function recordCompletion(period: "morning" | "evening", today: string) {
-  try {
-    const saved = JSON.parse(readStoredRaw(COMPLETION_HISTORY_KEY) || "{}");
-    const history = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-    const dayRecord = history[today] && typeof history[today] === "object" ? history[today] : {};
-    history[today] = { ...dayRecord, [period]: true };
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 89);
-    const cutoffKey = localDateKeyFromDate(cutoff);
-    for (const date of Object.keys(history)) if (date < cutoffKey) delete history[date];
-    writeStoredRaw(COMPLETION_HISTORY_KEY, JSON.stringify(history));
-  } catch {
-    // يظل التقدم متاحاً في هذه الجلسة إن تعذر التخزين.
   }
 }
 
@@ -296,16 +259,12 @@ export default function WorshipPage() {
   );
   const total = items.length;
 
-  useEffect(() => {
-    if (completed !== total) return;
-    syncJourneyAdhkarGoal(true);
-  }, [completed, total]);
-
   function saveProgress(nextCounts: Record<string, number>) {
     if (!today) return;
     setDailyRecord({ date: today, counts: nextCounts });
     writeStoredRaw(key, serializeJson(nextCounts));
-    if (items.every((item) => (nextCounts[item.id] ?? 0) >= item.count)) recordCompletion(period, today);
+    const allDone = items.every((item) => (nextCounts[item.id] ?? 0) >= item.count);
+    updateWorshipRecord((record) => setAdhkar(record, today, period, allDone));
   }
 
   function increment(item: Dhikr) {
@@ -329,7 +288,6 @@ export default function WorshipPage() {
       <nav aria-label="أدوات العبادة" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Link href="/prayer" className="water-button rounded-xl px-3 py-3 text-center text-xs font-semibold text-[#174c38]">مواقيت الصلاة والقبلة</Link>
         <Link href="/tasbeeh" className="water-button rounded-xl px-3 py-3 text-center text-xs font-semibold text-[#174c38]">المسبحة الإلكترونية</Link>
-        <Link href="/deeds" className="water-button rounded-xl px-3 py-3 text-center text-xs font-semibold text-[#174c38]">أعمال الخير</Link>
       </nav>
 
       <section className="mb-5 rounded-2xl border border-[#dce7d9] bg-white p-4 shadow-sm">

@@ -154,7 +154,7 @@ export default function BackupPage() {
         <section className="rounded-3xl border border-[#e1e9df] bg-white p-5 shadow-sm sm:p-6">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eaf1e9] text-2xl text-[#315c43]">↓</div>
           <h2 className="mt-4 text-lg font-bold text-[#315c43]">إنشاء نسخة احتياطية</h2>
-          <p className="mt-2 text-sm leading-7 text-[#718176]">يجمع جميع مفاتيح التخزين المحلي التي تبدأ بـ sakina.، بما فيها بيانات القرآن والحفظ والمراجعة والتسميع والأذكار والأهداف والتفضيلات.</p>
+          <p className="mt-2 text-sm leading-7 text-[#718176]">يجمع جميع مفاتيح التخزين المحلي التي تبدأ بـ sakina.، بما فيها بيانات الأذكار والمسبحة والرحلة والتفضيلات، والبيانات القديمة المحفوظة على جهازك.</p>
           <button type="button" onClick={exportBackup} className="mt-5 w-full rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white">تنزيل النسخة الاحتياطية JSON</button>
         </section>
 

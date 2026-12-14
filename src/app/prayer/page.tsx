@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useClientValue, useStoredRaw, writeStoredRaw } from "../../lib/browser-state";
+import { updateWorshipRecord, useWorshipRecord } from "../../lib/worship-store";
+import { PRAYER_IDS, PRAYER_LABELS, setPrayer, summarizeDay, type PrayerId } from "../../lib/worship-record";
 
 type PrayerTimes = {
   Fajr: string;
@@ -121,6 +123,14 @@ export default function PrayerPage() {
   // المواقيت المحفوظة تُعتبر صالحة لهذا اليوم فقط. وتُحسب من التخزين، لا من setState داخل effect.
   const todayKey = useClientValue(localDateKey, "");
   const cachedRaw = useStoredRaw(PRAYER_CACHE_KEY);
+  const worshipRecord = useWorshipRecord();
+  const dayKey = useClientValue(localDateKey, "");
+  const prayerSummary = summarizeDay(worshipRecord, dayKey);
+
+  function setPrayerDone(id: PrayerId, done: boolean) {
+    if (!dayKey) return;
+    updateWorshipRecord((current) => setPrayer(current, dayKey, id, done));
+  }
   const cachedToday = useMemo(() => {
     const cached = parseCachedPrayer(cachedRaw);
     return cached && cached.date === todayKey ? cached : null;
@@ -302,6 +312,31 @@ export default function PrayerPage() {
         <h1 className="text-3xl font-bold">مواقيت الصلاة والقبلة</h1>
         <p className="mt-2 text-sm leading-7 text-[#68786d]">اعرض المواقيت واتجاه القبلة وفق إحداثيات موقعك، بعد منح إذن الموقع.</p>
       </header>
+
+      <section className="mb-5 rounded-3xl border border-[#e1e7dd] bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-bold">صلواتي اليوم</h2>
+          <span className="text-xs font-semibold text-[#174c38]">{prayerSummary.prayersDone} من {prayerSummary.prayersTotal}</span>
+        </div>
+        <p className="mt-1 text-xs leading-6 text-[#68786d]">سجّل الصلوات التي أدّيتها اليوم، وتظهر تلقائياً في رحلتي. هذه العلامات للتنظيم فقط، ولا تحكم على قبول الصلاة.</p>
+        <div className="mt-4 grid grid-cols-5 gap-2">
+          {PRAYER_IDS.map((id) => {
+            const done = prayerSummary.prayers[id];
+            return (
+              <label key={id} className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-2 text-center text-xs font-semibold ${done ? "border-[#174c38] bg-[#174c38] text-white" : "border-[#e1e7dd] bg-[#f7f9f5] text-[#4d6456]"}`}>
+                <input
+                  type="checkbox"
+                  checked={done}
+                  onChange={(event) => setPrayerDone(id, event.target.checked)}
+                  aria-label={PRAYER_LABELS[id]}
+                  className="h-4 w-4 accent-[#e8d49b]"
+                />
+                <span>{PRAYER_LABELS[id]}</span>
+              </label>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="rounded-3xl border border-[#e1e7dd] bg-white p-5 shadow-sm">
         <label htmlFor="calculation-method" className="mb-2 block text-sm font-semibold">طريقة حساب المواقيت</label>

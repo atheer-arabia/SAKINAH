@@ -22,7 +22,6 @@ const sections = [
   { href: "/prayer", title: "الصلاة والقبلة", description: "مواقيت الصلاة، الصلاة القادمة، واتجاه القبلة", icon: "prayer" as const },
   { href: "/worship", title: "الأذكار اليومية", description: "أذكار الصباح والمساء مع العدّاد والتذكير", icon: "moon" as const },
   { href: "/tasbeeh", title: "المسبحة الإلكترونية", description: "تسبيح واستغفار وعدّاد يحفظ تقدمك", icon: "beads" as const },
-  { href: "/deeds", title: "أعمال الخير", description: "خطوات يومية للصدقة والبر والإحسان", icon: "hands" as const },
   { href: "/journey", title: "رحلتي مع العبادات", description: "أهدافك وسجل التزامك اليومي والأسبوعي", icon: "heart" as const },
 ];
 type Preferences = { dark: boolean; madhhab: string };
