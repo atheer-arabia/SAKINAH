@@ -111,11 +111,14 @@ jobs:
           const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
           const page = await ctx.newPage();
           await page.goto(base + "/journey", { waitUntil: "networkidle" });
-          const goal = page.getByRole("checkbox").first();
+          // لا توجد أهداف افتراضية؛ ننشئ هدفاً شخصياً ثم نختبر حفظ حالته.
+          await page.getByLabel("هدف جديد").fill("هدف اختبار");
+          await page.getByRole("button", { name: "إضافة" }).click();
+          const goal = page.getByRole("checkbox", { name: "تمّ: هدف اختبار" });
           await goal.waitFor();
           await goal.click();
           await page.reload({ waitUntil: "networkidle" });
-          const goalAfter = await page.getByRole("checkbox").first().getAttribute("aria-checked");
+          const goalAfter = await page.getByRole("checkbox", { name: "تمّ: هدف اختبار" }).getAttribute("aria-checked");
           if (goalAfter !== "true") failures.push(`/journey: goal not persisted after reload (aria-checked=${goalAfter})`);
           await page.goto(base + "/worship", { waitUntil: "networkidle" });
           const tasbih = page.getByRole("button", { name: /تسبيح · 0 \/ 1/ }).first();
