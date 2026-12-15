@@ -14,7 +14,12 @@ const tabs = [
 // الشريط السفلي للتنقل بين الأقسام الخمسة. يعرض الحالة النشطة بـaria-current.
 export function BottomNav() {
   const pathname = usePathname() ?? "/";
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+  const moreRoutes = ["/deeds", "/tasbeeh", "/backup"];
+  const isActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    if (href === "/more" && moreRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`))) return true;
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   return (
     <nav aria-label="التنقل الرئيسي" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
