@@ -37,7 +37,7 @@ export default function Home() {
       <header className="flex items-center justify-between py-5">
         <Link href="/" className="flex items-center gap-3" aria-label="سكينة - الرئيسية">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#174c38] text-3xl text-[#e9d49a] shadow-sm">س</div>
-          <div><h1 className="text-xl font-bold">سَكِينَة</h1><p className={`text-xs text-[#77877c]`}>رفيقك اليومي للعبادة</p></div>
+          <div><h1 className="text-xl font-bold">سَكِينَة</h1><p className={`text-xs text-[#5e6b62]`}>رفيقك اليومي للعبادة</p></div>
         </Link>
         <div className="flex items-center gap-2">
           <button onClick={() => setSettingsOpen(!settingsOpen)} aria-label="الإعدادات" className="water-button flex h-11 w-11 items-center justify-center rounded-full"><Icon name="settings" /></button>
@@ -45,14 +45,14 @@ export default function Home() {
         </div>
       </header>
       {settingsOpen && <section className="water-card mb-6 rounded-3xl p-5">
-        <div className="mb-4 flex items-center justify-between"><h2 className="font-bold">إعدادات سكينة</h2><button onClick={() => setSettingsOpen(false)} className="text-sm text-[#a88745]">إغلاق</button></div>
+        <div className="mb-4 flex items-center justify-between"><h2 className="font-bold">إعدادات سكينة</h2><button onClick={() => setSettingsOpen(false)} className="text-sm text-[#7c6433]">إغلاق</button></div>
         <label htmlFor="madhhab" className="mb-2 block text-sm font-semibold">المذهب الفقهي المفضّل</label>
         <select id="madhhab" value={preferences.madhhab} onChange={(event) => setPreferences((current) => ({ ...current, madhhab: event.target.value }))} className="w-full rounded-xl border border-[#dfe5dc] bg-white p-3 text-[#20352b]">
           <option value="hanafi">الحنفي</option><option value="maliki">المالكي</option><option value="shafii">الشافعي</option><option value="hanbali">الحنبلي</option>
         </select>
         <Link href="/backup" className="mt-4 block rounded-xl border border-[#dfe6dc] bg-[#f5f7f1] px-4 py-3 text-sm font-semibold text-[#174c38]">النسخ الاحتياطي والاستعادة ←</Link>
       </section>}
-      <section className="pt-5"><p className={`text-sm text-[#718177]`}>{date || " "}</p><h2 className="mt-2 text-3xl font-bold leading-relaxed">السلام عليكم</h2><p className={`mt-1 text-sm text-[#78877d]`}>اجعل عبادتك رفيقة يومك، وخطواتك الصغيرة طريقاً للاستمرار.</p></section>
+      <section className="pt-5"><p className={`text-sm text-[#5e6b63]`}>{date || " "}</p><h2 className="mt-2 text-3xl font-bold leading-relaxed">السلام عليكم</h2><p className={`mt-1 text-sm text-[#5e6961]`}>اجعل عبادتك رفيقة يومك، وخطواتك الصغيرة طريقاً للاستمرار.</p></section>
       <section className="water-glow relative mt-7 overflow-hidden rounded-[2rem] p-7 text-white sm:p-8">
         <div className="pointer-events-none absolute -left-8 -top-12 h-48 w-48 rounded-full border border-[#ffffff18]" />
         <div className="relative"><div className="flex items-center gap-2 text-sm text-[#e7d9ad]"><Icon name="moon" className="h-4 w-4" /><span>عبادتك وطمأنينتك</span></div>
@@ -60,16 +60,16 @@ export default function Home() {
           <Link href="/journey" className="water-gold mt-5 inline-flex rounded-full px-5 py-3 text-sm font-bold">متابعة عباداتي اليوم</Link>
         </div>
       </section>
-      <section className="mt-8"><div className="mb-4"><h3 className="text-lg font-bold">أبواب العبادة</h3><p className={`mt-1 text-xs text-[#87938a]`}>أدواتك اليومية في مكان واحد</p></div>
+      <section className="mt-8"><div className="mb-4"><h3 className="text-lg font-bold">أبواب العبادة</h3><p className={`mt-1 text-xs text-[#616a63]`}>أدواتك اليومية في مكان واحد</p></div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {sections.map((section) => <Link key={section.href} href={section.href} className="water-card rounded-3xl p-5 text-right transition hover:-translate-y-1 hover:shadow-lg">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e7efe7] text-[#174c38]"><Icon name={section.icon} /></div>
-            <h4 className="mt-4 text-base font-bold">{section.title}</h4><p className={`mt-2 text-sm leading-7 text-[#849087]`}>{section.description}</p><p className="mt-3 text-xs font-semibold text-[#a88745]">فتح القسم ←</p>
+            <h4 className="mt-4 text-base font-bold">{section.title}</h4><p className={`mt-2 text-sm leading-7 text-[#606963]`}>{section.description}</p><p className="mt-3 text-xs font-semibold text-[#7c6433]">فتح القسم ←</p>
           </Link>)}
         </div>
       </section>
-      <section className="water-card mt-7 rounded-3xl p-5 text-center"><p className="text-sm font-semibold text-[#a88745]">﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾</p><p className="mt-2 text-xs text-[#87938a]">سَكِينَة · رفيقك اليومي للعبادة</p></section>
-      <footer className="pb-5 pt-5 text-center text-xs text-[#9aa69b]">التقنية بذكاء، والحياة ببساطة.</footer>
+      <section className="water-card mt-7 rounded-3xl p-5 text-center"><p className="text-sm font-semibold text-[#7c6433]">﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾</p><p className="mt-2 text-xs text-[#616a63]">سَكِينَة · رفيقك اليومي للعبادة</p></section>
+      <footer className="pb-5 pt-5 text-center text-xs text-[#616962]">التقنية بذكاء، والحياة ببساطة.</footer>
     </div>
   </main>;
 }

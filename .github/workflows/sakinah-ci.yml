@@ -162,6 +162,13 @@ jobs:
             return { low, light };
           };
 
+          const shots = [];
+          async function shot(page, name) {
+            const path = `/tmp/pw/shots/${name}.jpg`;
+            await page.screenshot({ path, fullPage: true, type: "jpeg", quality: 60 });
+            shots.push({ name, path });
+          }
+
           async function openPage(mode) {
             const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
             if (mode) {
@@ -226,7 +233,7 @@ jobs:
               if (scope.primaryBg.some((c) => c !== "rgb(23, 76, 56)")) failures.push(`${mode} ${route}: green button color changed: ${scope.primaryBg.join(", ")}`);
 
               judgeScan(mode, route, await page.evaluate(SCAN));
-              await page.screenshot({ path: `/tmp/pw/shots/${mode}-${shotName[route]}.png`, fullPage: true });
+              await shot(page, `${mode}-${shotName[route]}`);
 
               if (route === "/" && mode === "light") {
                 const result = await page.evaluate(() => {
@@ -250,7 +257,7 @@ jobs:
                 await page.getByRole("button", { name: "الإعدادات" }).click();
                 await page.waitForSelector("#madhhab");
                 judgeScan(mode, "/ settings panel", await page.evaluate(SCAN));
-                await page.screenshot({ path: `/tmp/pw/shots/${mode}-home-settings.png`, fullPage: true });
+                await shot(page, `${mode}-home-settings`);
               }
               await ctx.close();
             }
@@ -319,6 +326,13 @@ jobs:
           }
 
           await browser.close();
+          // صور الصفحات تُطبع بترميز base64 داخل السجل، لأن رفع الـartifacts غير متاح من هذه البيئة.
+          const { readFileSync } = await import("node:fs");
+          for (const s of shots) {
+            console.log(`IMGSTART ${s.name}`);
+            console.log(readFileSync(s.path).toString("base64"));
+            console.log("IMGEND");
+          }
           if (notes.length) console.log(notes.join("\n"));
           if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
           console.log(`Checked ${routes.length} routes in light and dark: no page errors, theme persisted, no unreadable text or light surfaces in dark mode.`);

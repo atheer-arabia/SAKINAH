@@ -196,13 +196,13 @@ export default function TasbeehPage() {
   return (
     <main dir="rtl" className="mx-auto min-h-screen w-full max-w-xl px-4 py-8 text-[#1d3027]">
       <div className="flex items-center justify-between gap-3">
-        <Link href="/worship" className="text-sm font-semibold text-[#68786d]">← العودة إلى الأذكار</Link>
+        <Link href="/worship" className="text-sm font-semibold text-[#5d6b61]">← العودة إلى الأذكار</Link>
         <ThemeToggle />
       </div>
       <header className="mb-8 mt-8">
-        <p className="text-sm font-medium text-[#8b9b70]">سَكِينَة · ذكرٌ يطمئن القلب</p>
+        <p className="text-sm font-medium text-[#606b4d]">سَكِينَة · ذكرٌ يطمئن القلب</p>
         <h1 className="mt-2 text-3xl font-bold">المسبحة الإلكترونية</h1>
-        <p className="mt-2 text-sm leading-7 text-[#68786d]">اختر الذكر واضغط على العدّاد مع كل تسبيحة. يُحفظ العدد على جهازك، ويظهر التسبيح اليومي في رحلتي تلقائياً.</p>
+        <p className="mt-2 text-sm leading-7 text-[#5d6b61]">اختر الذكر واضغط على العدّاد مع كل تسبيحة. يُحفظ العدد على جهازك، ويظهر التسبيح اليومي في رحلتي تلقائياً.</p>
       </header>
 
       <section className="water-card rounded-3xl p-5 text-center">
@@ -221,9 +221,9 @@ export default function TasbeehPage() {
           {phrases.map((phrase) => <option key={phrase} value={phrase}>{phrase}</option>)}
         </select>
 
-        <p className="mt-8 text-sm text-[#68786d]">مجموع التسبيحات المسجّل</p>
+        <p className="mt-8 text-sm text-[#5d6b61]">مجموع التسبيحات المسجّل</p>
         <p className="mt-2 text-6xl font-bold tabular-nums text-[#174c38]">{state.count}</p>
-        <p className="mt-2 text-xs text-[#68786d]">
+        <p className="mt-2 text-xs text-[#5d6b61]">
           تسبيحات اليوم: <span className="font-semibold tabular-nums">{todayTasbeeh}</span> من {TASBEEH_DAILY_TARGET}
         </p>
 
@@ -236,13 +236,13 @@ export default function TasbeehPage() {
         </button>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-          <label htmlFor="target" className="text-xs text-[#68786d]">هدف الدورة</label>
+          <label htmlFor="target" className="text-xs text-[#5d6b61]">هدف الدورة</label>
           <select id="target" value={target} onChange={(event) => setTarget(Number(event.target.value))} className="rounded-lg border border-[#dfe5dc] bg-white px-3 py-2 text-sm">
             <option value={33}>33</option>
             <option value={100}>100</option>
             <option value={200}>200</option>
           </select>
-          <span className="text-xs text-[#68786d]">المتبقي: {remaining}</span>
+          <span className="text-xs text-[#5d6b61]">المتبقي: {remaining}</span>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -250,14 +250,14 @@ export default function TasbeehPage() {
             type="button"
             onClick={undoLastTap}
             disabled={state.history.length === 0}
-            className="rounded-full border border-[#dfe5dc] px-5 py-2 text-sm font-semibold text-[#68786d] disabled:opacity-40"
+            className="rounded-full border border-[#dfe5dc] px-5 py-2 text-sm font-semibold text-[#5d6b61] disabled:opacity-40"
           >
             تراجع عن آخر نقرة
           </button>
           <button
             type="button"
             onClick={() => mutateCounter((current) => ({ ...current, count: 0, history: [] }))}
-            className="rounded-full border border-[#dfe5dc] px-5 py-2 text-sm font-semibold text-[#68786d]"
+            className="rounded-full border border-[#dfe5dc] px-5 py-2 text-sm font-semibold text-[#5d6b61]"
           >
             تصفير العدّاد
           </button>
@@ -267,30 +267,30 @@ export default function TasbeehPage() {
       {isIstighfar && (
         <section className="water-card mt-5 rounded-3xl p-5 text-center">
           <h2 className="font-bold text-[#174c38]">العدّ الصوتي للاستغفار</h2>
-          <p className="mt-2 text-xs leading-6 text-[#68786d]">
+          <p className="mt-2 text-xs leading-6 text-[#5d6b61]">
             عند التفعيل، يطلب المتصفح إذن الميكروفون، ثم يعدّ عبارة «أستغفر الله» كلما نطقتها. لا تُسجَّل ولا تُحفظ أي تسجيلات صوتية، ولا يُحفظ النص المتعرَّف عليه، ويُحفظ العدد فقط.
           </p>
-          <p className="mt-2 text-xs leading-6 text-[#9a8060]">
+          <p className="mt-2 text-xs leading-6 text-[#78644b]">
             تعتمد خدمة التعرف الصوتي على متصفحك، وقد ترسل بعض المتصفحات الصوت إلى خدمة التعرف التابعة له. القرار بيدك، ويمكنك الإيقاف في أي وقت.
           </p>
           {!supported && (
-            <p role="status" className="mt-3 text-xs text-[#8a6a31]">التعرف الصوتي غير مدعوم في هذا المتصفح. يمكنك العدّ بالنقر.</p>
+            <p role="status" className="mt-3 text-xs text-[#80632e]">التعرف الصوتي غير مدعوم في هذا المتصفح. يمكنك العدّ بالنقر.</p>
           )}
           {supported && (
             <button
               type="button"
               onClick={() => (listening ? stopListening() : startListening())}
-              className={`mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold ${listening ? "border border-[#e1e7dd] text-[#617568]" : "bg-[#174c38] text-white"}`}
+              className={`mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold ${listening ? "border border-[#e1e7dd] text-[#596c60]" : "bg-[#174c38] text-white"}`}
             >
               {listening ? "إيقاف العدّ الصوتي" : "تفعيل العدّ الصوتي"}
             </button>
           )}
           {listening && <p role="status" className="mt-3 text-xs text-[#174c38]">الاستماع مفعّل. قل «أستغفر الله» لتُحسب.</p>}
-          {voiceMessage && <p role="status" className="mt-3 text-xs leading-6 text-[#8a6a31]">{voiceMessage}</p>}
+          {voiceMessage && <p role="status" className="mt-3 text-xs leading-6 text-[#80632e]">{voiceMessage}</p>}
         </section>
       )}
 
-      <p className="mt-5 text-center text-xs leading-6 text-[#9aa59a]">العدّاد وسيلة مساعدة فقط، ويمكنك الذكر دون استخدامه.</p>
+      <p className="mt-5 text-center text-xs leading-6 text-[#616861]">العدّاد وسيلة مساعدة فقط، ويمكنك الذكر دون استخدامه.</p>
     </main>
   );
 }
