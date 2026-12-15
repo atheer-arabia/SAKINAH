@@ -22,7 +22,7 @@ const notoNaskhArabic = Noto_Naskh_Arabic({
 
 export const metadata: Metadata = {
   title: "سَكِينَة | رفيق المسلم اليومي",
-  description: "سكينة: رفيق المسلم اليومي للأذكار والأدعية وتنظيم الصلاة.",
+  description: "سكينة: منظومة إسلامية يومية متكاملة تجمع العبادة والتعلّم والطمأنينة وأعمال الخير.",
   applicationName: "سَكِينَة",
   appleWebApp: {
     capable: true,
