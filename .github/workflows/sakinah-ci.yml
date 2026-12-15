@@ -323,6 +323,34 @@ jobs:
             }
           }
 
+          // 1.5) مركز «المزيد» والتنقل السفلي: الروابط تعمل، والوجهة النشطة واحدة وصحيحة.
+          {
+            const { ctx, page } = await openPage("light");
+            await page.goto(base + "/more", { waitUntil: "networkidle" });
+            for (const href of ["/deeds", "/tasbeeh", "/backup"]) {
+              if ((await page.locator(`a[href="${href}"]`).count()) !== 1) failures.push(`/more: expected one link to ${href}`);
+            }
+            await page.getByRole("link", { name: /أعمال الخير/ }).click();
+            await page.waitForURL((url) => url.pathname === "/deeds");
+            const nav = page.getByRole("navigation", { name: "التنقل الرئيسي" });
+            const expectActive = async (label) => {
+              const active = nav.locator('a[aria-current="page"]');
+              if (await active.count() !== 1) {
+                failures.push(`navigation on ${page.url()}: expected exactly one active tab`);
+                return;
+              }
+              const actual = (await active.innerText()).trim();
+              if (actual !== label) failures.push(`navigation on ${page.url()}: expected active "${label}", got "${actual}"`);
+            };
+            await expectActive("المزيد");
+            for (const [label, href] of [["يومي", "/"], ["الصلاة", "/prayer"], ["الأذكار", "/worship"], ["رحلتي", "/journey"], ["المزيد", "/more"]]) {
+              await nav.getByRole("link", { name: label, exact: true }).click();
+              await page.waitForURL((url) => url.pathname === href);
+              await expectActive(label);
+            }
+            await ctx.close();
+          }
+
           // 2) استمرار الوضع الداكن عند التنقل وإعادة التحميل، وعمل زر التبديل في الاتجاهين.
           {
             const { ctx, page } = await openPage("dark");
