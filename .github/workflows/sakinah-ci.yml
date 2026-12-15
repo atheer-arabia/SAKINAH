@@ -134,6 +134,7 @@ jobs:
             const short = (el) => `${el.tagName.toLowerCase()} "${(el.textContent || "").trim().slice(0, 28)}"`;
             const low = [];
             const light = [];
+            const borders = [];
             const textEls = [...document.querySelectorAll("main *, main")].filter(
               (el) => visible(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !el.closest('[aria-hidden="true"]') && !el.closest(":disabled"),
             );
@@ -153,13 +154,18 @@ jobs:
                 if (!own || own.a < 0.5) continue;
                 if (L(own) > 0.35) light.push({ tag: el.tagName.toLowerCase(), bg: getComputedStyle(el).backgroundColor, cls: String(el.className && el.className.baseVal === undefined ? el.className : "").slice(0, 120) });
               }
-              for (const el of document.querySelectorAll("main input, main select, main textarea")) {
-                if (!visible(el)) continue;
-                const bg = bgOf(el);
-                if (L(bg) > 0.35) light.push({ tag: el.tagName.toLowerCase(), control: true, cls: String(el.className).slice(0, 120) });
-              }
             }
-            return { low, light };
+            // حدود الحقول وأدوات الإدخال: WCAG 1.4.11 تتطلب 3:1 مع الخلفية.
+            for (const el of document.querySelectorAll("main input:not([type=checkbox]):not([type=radio]):not([type=file]), main select, main textarea")) {
+              if (!visible(el)) continue;
+              const bc = parse(getComputedStyle(el).borderTopColor);
+              if (!bc || parseFloat(getComputedStyle(el).borderTopWidth) === 0) continue;
+              const bg = bgOf(el);
+              const edge = over({ ...bc, a: bc.a }, bg);
+              const r = ratio(edge, bg);
+              if (r < 3) borders.push({ text: el.tagName.toLowerCase() + " " + (el.id || ""), ratio: +r.toFixed(2), fg: "border", bg: "", cls: String(el.className).slice(0, 120), tag: el.tagName.toLowerCase() });
+            }
+            return { low, light, borders };
           };
 
           const shots = [];
@@ -197,11 +203,11 @@ jobs:
             writeFileSync(`/tmp/pw/shots/scan-${mode}-${where.replace(/[^a-z0-9]+/gi, "_")}.json`, JSON.stringify(result, null, 1));
             const lows = result.low.map((x) => `low contrast ${fmt(x)}`);
             const lights = result.light.map((x) => `light surface ${fmt(x)}`);
-            const all = [...lows, ...lights];
+            const edges = (result.borders || []).map((x) => `control border ${fmt(x)}`);
+            const all = [...lows, ...lights, ...edges];
             if (!all.length) return;
-            // الوضع الداكن مُلزِم. الوضع الفاتح يُسجَّل كاملاً حتى يُصلَح، ثم يصبح مُلزِماً.
-            if (mode === "dark") failures.push(`${label}: ${all.slice(0, 8).join(" | ")}${all.length > 8 ? ` (+${all.length - 8} more)` : ""}`);
-            else notes.push(`${label} (${all.length}):\n  ${all.join("\n  ")}`);
+            // كل الأوضاع مُلزِمة الآن: الحدّ الأدنى AA للنص، و3:1 لحدود الحقول.
+            failures.push(`${label} (${all.length}): ${all.slice(0, 8).join(" | ")}${all.length > 8 ? ` (+${all.length - 8} more)` : ""}`);
           }
 
           // 1) كل صفحة في الوضعين: السمة صحيحة، لا أخطاء، لا روابط أو نصوص لأقسام محذوفة، والأزرار الخضراء كما هي، وتباين النص.
