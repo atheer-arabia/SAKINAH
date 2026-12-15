@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useStoredState } from "@/lib/browser-state";
+import { useClientValue, useStoredState } from "@/lib/browser-state";
 import { ThemeToggle } from "@/components/theme";
 
 // نفس المفتاح والصيغة المحفوظة سابقاً، فلا تضيع علامات المستخدم القديمة.
@@ -25,11 +25,11 @@ type Saved = { date: string; done: string[] };
 function parse(raw: string | null): Saved {
   try {
     const value = raw ? JSON.parse(raw) : null;
-    return value?.date === todayKey() && Array.isArray(value.done)
+    return typeof value?.date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value.date) && Array.isArray(value.done)
       ? { date: value.date, done: value.done.filter((x: unknown) => typeof x === "string") }
-      : { date: todayKey(), done: [] };
+      : { date: "", done: [] };
   } catch {
-    return { date: todayKey(), done: [] };
+    return { date: "", done: [] };
   }
 }
 
@@ -38,7 +38,9 @@ function serialize(value: Saved) {
 }
 
 export default function DeedsPage() {
-  const [saved, setSaved] = useStoredState(KEY, parse, serialize);
+  const [stored, setStored] = useStoredState(KEY, parse, serialize);
+  const today = useClientValue(todayKey, "");
+  const saved = stored.date === today ? stored : { date: today, done: [] };
   const done = new Set(saved.done);
 
   return (
@@ -66,12 +68,15 @@ export default function DeedsPage() {
                 type="checkbox"
                 checked={done.has(item.id)}
                 onChange={(event) =>
-                  setSaved((current) => ({
-                    date: todayKey(),
-                    done: event.target.checked
-                      ? [...new Set([...current.done, item.id])]
-                      : current.done.filter((id) => id !== item.id),
-                  }))
+                  setStored((current) => {
+                    const currentDone = current.date === today ? current.done : [];
+                    return {
+                      date: today,
+                      done: event.target.checked
+                        ? [...new Set([...currentDone, item.id])]
+                        : currentDone.filter((id) => id !== item.id),
+                    };
+                  })
                 }
                 aria-label={item.title}
                 className="mt-1 h-5 w-5 accent-[#175c40]"
@@ -85,7 +90,7 @@ export default function DeedsPage() {
         </div>
         <button
           type="button"
-          onClick={() => setSaved({ date: todayKey(), done: [] })}
+          onClick={() => setStored({ date: today, done: [] })}
           className="mt-5 rounded-full border border-[#8a9a8e] px-4 py-2 text-xs font-semibold text-[#4d6456]"
         >
           مسح علامات اليوم
