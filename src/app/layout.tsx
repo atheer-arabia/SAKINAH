@@ -24,6 +24,10 @@ export const metadata: Metadata = {
   title: "سَكِينَة | رفيق المسلم اليومي",
   description: "سكينة: منظومة إسلامية يومية متكاملة تجمع العبادة والتعلّم والطمأنينة وأعمال الخير.",
   applicationName: "سَكِينَة",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
