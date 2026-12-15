@@ -343,6 +343,10 @@ jobs:
               if (actual !== label) failures.push(`navigation on ${page.url()}: expected active "${label}", got "${actual}"`);
             };
             await expectActive("المزيد");
+            for (const route of ["/tasbeeh", "/backup"]) {
+              await page.goto(base + route, { waitUntil: "networkidle" });
+              await expectActive("المزيد");
+            }
             for (const [label, href] of [["يومي", "/"], ["الصلاة", "/prayer"], ["الأذكار", "/worship"], ["رحلتي", "/journey"], ["المزيد", "/more"]]) {
               await nav.getByRole("link", { name: label, exact: true }).click();
               await page.waitForURL((url) => url.pathname === href);
