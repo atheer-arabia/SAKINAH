@@ -1,4 +1,4 @@
-// يتحقق من الأساس الحالي دون حظر أقسام SAKINAH V2 التي ستُضاف على مراحل.
+// يحمي قرارات SAKINAH V2 ويختبر ربط أبواب الخير بسجل المستخدم الموحد.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -18,25 +18,21 @@ test("deeds section is reachable from the More hub", () => {
   assert.match(more, /href: "\/deeds"/);
 });
 
-test("deeds keeps the saved storage key and format", () => {
-  const source = readFileSync(join(root, "src/app/deeds/page.tsx"), "utf8");
-  assert.match(source, /const KEY = "sakina\.good-deeds\.daily\.v1";/);
-});
-
 test("good deeds and Journey read from the same unified worship record", () => {
   const deeds = readFileSync(join(root, "src/app/deeds/page.tsx"), "utf8");
   const journey = readFileSync(join(root, "src/app/journey/page.tsx"), "utf8");
   const store = readFileSync(join(root, "src/lib/worship-store.ts"), "utf8");
   assert.match(deeds, /setGoodDeed/);
   assert.match(deeds, /useWorshipRecord/);
-  assert.match(journey, /summary\\.goodDeedsDone/);
-  assert.match(store, /sakina\\.worship\\.record\\.v3/);
+  assert.match(journey, /summary\.goodDeedsDone/);
+  assert.match(store, /sakina\.worship\.record\.v3/);
+  assert.match(store, /sakina\.good-deeds\.daily\.v1/);
 });
 
-test("deeds parser does not read the clock during prerender", () => {
-  const source = readFileSync(join(root, "src/app/deeds/page.tsx"), "utf8");
-  const parser = source.match(/function parse\(raw: string \| null\): Saved \{[\s\S]*?\n\}/);
-  assert.ok(parser, "deeds parser exists");
-  assert.doesNotMatch(parser[0], /todayKey|new Date/);
-  assert.match(source, /useClientValue\(todayKey, ""\)/);
+test("previous local deeds are migrated without deleting the legacy key", () => {
+  const store = readFileSync(join(root, "src/lib/worship-store.ts"), "utf8");
+  assert.match(store, /PREVIOUS_RECORD_KEY = "sakina\.worship\.record\.v2"/);
+  assert.match(store, /goodDeeds: readStoredRaw\(LEGACY_KEYS\.goodDeeds\)/);
+  assert.match(store, /sakina\.good-deeds\.daily\.v1/);
 });
+
