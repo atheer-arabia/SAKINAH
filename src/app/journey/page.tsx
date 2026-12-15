@@ -122,7 +122,7 @@ export default function JourneyPage() {
         <h1 className="text-3xl font-bold">رحلتي مع العبادات</h1>
         <p className="mt-2 text-sm text-[#5d6b61]">{dateLabel}</p>
         <p className="mt-3 text-sm leading-7 text-[#5d6b61]">
-          ما تقوم به في الصلاة والأذكار والتسبيح يظهر هنا تلقائياً، دون تسجيل مكرر. الأهداف الشخصية في الأسفل من اختيارك وحدك.
+          ما تقوم به في الصلاة والأذكار والتسبيح وأعمال الخير يظهر هنا تلقائياً، دون تسجيل مكرر. الأهداف الشخصية في الأسفل من اختيارك وحدك.
         </p>
       </header>
 
@@ -160,6 +160,27 @@ export default function JourneyPage() {
               <span className="text-xs font-semibold text-[#816327]">{item.status}</span>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="water-card mt-7 rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-[#174c38]">أعمال الخير اليوم</h2>
+            <p className="mt-1 text-xs text-[#5d6b61]">تُسجَّل من قائمة أبواب الخير، وتظهر هنا مباشرة.</p>
+          </div>
+          <div className="text-left">
+            <p className="text-lg font-bold tabular-nums text-[#174c38]">{summary.goodDeedsDone}/{summary.goodDeedsTotal}</p>
+            <Link href="/deeds" className="text-xs font-semibold text-[#816327]">فتح أعمال الخير ←</Link>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {Object.entries(summary.goodDeeds).filter(([, done]) => done).map(([id]) => (
+            <span key={id} className="rounded-full bg-[#eaf1e9] px-3 py-1.5 text-xs text-[#315c43]">
+              {({ parents: "برّ الوالدين", charity: "صدقة وإحسان", family: "صلة الرحم", kindness: "الإحسان إلى الناس", smile: "الكلمة الطيبة", service: "خدمة ومبادرة" } as Record<string, string>)[id]}
+            </span>
+          ))}
+          {summary.goodDeedsDone === 0 && <p className="text-xs text-[#657268]">لم تسجّل عملاً بعد اليوم. يمكنك البدء بخطوة بسيطة.</p>}
         </div>
       </section>
 
