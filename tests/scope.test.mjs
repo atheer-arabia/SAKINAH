@@ -51,3 +51,11 @@ test("journey does not seed goals from good deeds", () => {
   const source = readFileSync(join(root, "src/app/journey/page.tsx"), "utf8");
   assert.doesNotMatch(source, /goodDeed/);
 });
+
+test("deeds parser does not read the clock during prerender", () => {
+  const source = readFileSync(join(root, "src/app/deeds/page.tsx"), "utf8");
+  const parser = source.match(/function parse\(raw: string \| null\): Saved \{[\s\S]*?\n\}/);
+  assert.ok(parser, "deeds parser exists");
+  assert.doesNotMatch(parser[0], /todayKey|new Date/, "parser must be deterministic during prerender");
+  assert.match(source, /useClientValue\(todayKey, ""\)/, "the current date must be read through the client-only snapshot");
+});
