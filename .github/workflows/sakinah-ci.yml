@@ -47,6 +47,37 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Arabic glyphs used in the source are covered by the bundled fonts
+        run: |
+          python3 -m venv /tmp/glyph-venv
+          /tmp/glyph-venv/bin/pip install --quiet fonttools brotli
+          /tmp/glyph-venv/bin/python - <<'PY'
+          import glob, os, sys
+          from fontTools.ttLib import TTFont
+          # Arabic script blocks, including presentation forms.
+          RANGES = [(0x0600, 0x06FF), (0x0750, 0x077F), (0x08A0, 0x08FF), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)]
+          used = {}
+          for root, _, files in os.walk("src"):
+              for name in files:
+                  if not name.endswith((".ts", ".tsx")):
+                      continue
+                  path = os.path.join(root, name)
+                  for ch in open(path, encoding="utf8").read():
+                      cp = ord(ch)
+                      if any(a <= cp <= b for a, b in RANGES):
+                          used.setdefault(cp, path)
+          covered = set()
+          fonts = glob.glob(".next/static/media/*.woff2")
+          for path in fonts:
+              covered |= set(TTFont(path).getBestCmap().keys())
+          print(f"woff2 files: {len(fonts)}; Arabic codepoints in source: {len(used)}; covered by bundled fonts: {len(covered)}")
+          missing = sorted(cp for cp in used if cp not in covered)
+          for cp in missing:
+              print(f"MISSING U+{cp:04X} {chr(cp)} first seen in {used[cp]}")
+          if not fonts or missing:
+              sys.exit(1)
+          PY
+
       - name: Verify Tailwind utilities are compiled into the CSS
         run: |
           css_files=$(find .next/static -name '*.css')
@@ -68,74 +99,353 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && break; sleep 1; done
           cat > /tmp/pw/check.mjs <<'EOF'
           import { chromium } from "playwright";
+
           const base = "http://localhost:3000";
-          const routes = ["/", "/quran", "/quran/review", "/quran/test", "/quran/progress", "/worship", "/journey", "/knowledge", "/prayer", "/backup"];
+          const routes = ["/", "/prayer", "/worship", "/journey", "/tasbeeh", "/backup"];
+          const PREF_KEY = "sakina.preferences.v1";
           // أخطاء الـhydration وأخطاء React الدنيا تُعد فشلاً. أخطاء الشبكة والتحذيرات تُطبع فقط.
           const fatalPattern = /hydrat|Minified React error|did not match|Text content does not match/i;
           const browser = await chromium.launch({ channel: "chrome" });
           const failures = [];
           const notes = [];
-          for (const route of routes) {
-            const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
-            const problems = [];
-            page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
-            page.on("console", (m) => { if (m.type() === "error") problems.push(`console.error: ${m.text()}`); });
-            const response = await page.goto(base + route, { waitUntil: "networkidle" });
-            if (!response || response.status() >= 400) failures.push(`${route}: HTTP ${response?.status()}`);
-            const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-            if (overflow) notes.push(`${route}: horizontal page scroll at 390px`);
-            const fatal = problems.filter((p) => p.startsWith("pageerror") || fatalPattern.test(p));
-            const other = problems.filter((p) => !fatal.includes(p));
-            if (other.length) notes.push(`${route} (non-fatal): ${other.join(" | ")}`);
-            if (fatal.length) failures.push(`${route}: ${fatal.join(" | ")}`);
-            if (route === "/") {
-              const result = await page.evaluate(() => {
-                const links = [...document.querySelectorAll("a")].filter((a) => /\/(quran|worship|knowledge|journey)$/.test(a.getAttribute("href") || ""));
-                const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
-                return {
-                  sectionLinks: links.length,
-                  direction: getComputedStyle(document.documentElement).direction,
-                  hasFlex: all.some((cs) => cs.display === "flex"),
-                  hasRoundedCard: all.some((cs) => parseFloat(cs.borderTopLeftRadius) >= 12),
-                };
-              });
-              await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
-              console.log(JSON.stringify(result));
-              if (!(result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
-                failures.push("/: home styling check failed");
+
+          // يفحص تباين النص ووجود أسطح فاتحة في الصفحة الحالية. يقدّر الخلفية من الألوان الصلبة للأسلاف،
+          // ويتجاهل تدرجات الزجاج الشفافة (فروقها صغيرة). التباين الأدنى المطلوب 4.5 للنص العادي.
+          const SCAN = () => {
+            const parse = (c) => {
+              if (c && /^#[0-9a-fA-F]{6}$/.test(c)) {
+                return { r: parseInt(c.slice(1, 3), 16), g: parseInt(c.slice(3, 5), 16), b: parseInt(c.slice(5, 7), 16), a: 1 };
+              }
+              const m = c && c.match(/rgba?\(([^)]+)\)/);
+              if (!m) return null;
+              const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+              return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+            };
+            const lin = (c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+            const L = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+            const over = (top, bottom) => ({
+              r: top.r * top.a + bottom.r * (1 - top.a),
+              g: top.g * top.a + bottom.g * (1 - top.a),
+              b: top.b * top.a + bottom.b * (1 - top.a),
+              a: 1,
+            });
+            const ratio = (x, y) => { const a = L(x), b = L(y); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+            const dark = document.documentElement.dataset.theme === "dark";
+            const base = dark ? { r: 16, g: 27, b: 23, a: 1 } : { r: 251, g: 252, b: 248, a: 1 };
+            // لون صلب من تدرّج الخلفية إن وُجد (مثل أزرار الذهب والزجاج الأخضر). التدرجات الشفافة البيضاء تُتجاهل.
+            const solidFromImage = (img) => {
+              const found = img.match(/rgba?\([^)]*\)|#[0-9a-fA-F]{6}/g) || [];
+              for (const token of found) {
+                const c = parse(token);
+                if (c && c.a >= 1) return c;
+              }
+              return null;
+            };
+            const bgOf = (el) => {
+              const layers = [];
+              for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+                const cs = getComputedStyle(n);
+                if (cs.backgroundImage && cs.backgroundImage !== "none") {
+                  const solid = solidFromImage(cs.backgroundImage);
+                  if (solid) { layers.push(solid); break; }
+                }
+                const c = parse(cs.backgroundColor);
+                if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; }
+              }
+              let out = base;
+              for (let i = layers.length - 1; i >= 0; i--) out = over(layers[i], out);
+              return out;
+            };
+            const opacityOf = (el) => {
+              let op = 1;
+              for (let n = el; n && n.nodeType === 1; n = n.parentElement) op *= parseFloat(getComputedStyle(n).opacity) || 1;
+              return op;
+            };
+            const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+            const short = (el) => `${el.tagName.toLowerCase()} "${(el.textContent || "").trim().slice(0, 28)}"`;
+            const low = [];
+            const light = [];
+            const borders = [];
+            const textEls = [...document.querySelectorAll("main *, main")].filter(
+              (el) => visible(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !el.closest('[aria-hidden="true"]') && !el.closest(":disabled"),
+            );
+            for (const el of textEls) {
+              const fgRaw = parse(getComputedStyle(el).color);
+              if (!fgRaw) continue;
+              const bg = bgOf(el);
+              const fg = over({ ...fgRaw, a: fgRaw.a * opacityOf(el) }, bg);
+              const r = ratio(fg, bg);
+              const hex = (x) => "#" + [x.r, x.g, x.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+              if (r < 4.5) low.push({ text: (el.textContent || "").trim().slice(0, 40), ratio: +r.toFixed(2), fg: hex(fg), bg: hex(bg), cls: String(el.className && el.className.baseVal === undefined ? el.className : "").slice(0, 120), tag: el.tagName.toLowerCase() });
+            }
+            if (dark) {
+              for (const el of document.querySelectorAll("main *")) {
+                if (!visible(el) || el.matches(".water-gold, option, [class~='bg-[#e9d49a]'], [class~='bg-[#4a7550]'], input[type=checkbox]:checked")) continue;
+                const own = parse(getComputedStyle(el).backgroundColor);
+                if (!own || own.a < 0.5) continue;
+                if (L(own) > 0.35) light.push({ tag: el.tagName.toLowerCase(), bg: getComputedStyle(el).backgroundColor, cls: String(el.className && el.className.baseVal === undefined ? el.className : "").slice(0, 120) });
               }
             }
-            await page.close();
+            // حدود الحقول وأدوات الإدخال ومربعات الاختيار: WCAG 1.4.11 تتطلب 3:1 مع الخلفية المحيطة.
+            for (const el of document.querySelectorAll("main input:not([type=radio]):not([type=file]), main select, main textarea")) {
+              if (!visible(el)) continue;
+              const bc = parse(getComputedStyle(el).borderTopColor);
+              if (!bc || parseFloat(getComputedStyle(el).borderTopWidth) === 0) continue;
+              const bg = bgOf(el.type === "checkbox" ? el.parentElement : el);
+              const edge = over({ ...bc, a: bc.a }, bg);
+              const r = ratio(edge, bg);
+              if (r < 3) borders.push({ text: el.tagName.toLowerCase() + " " + (el.id || ""), ratio: +r.toFixed(2), fg: "border", bg: "", cls: String(el.className).slice(0, 120), tag: el.tagName.toLowerCase() });
+            }
+            return { low, light, borders };
+          };
+
+          const shots = [];
+          async function shot(page, name) {
+            const path = `/tmp/pw/shots/${name}.jpg`;
+            await page.screenshot({ path, fullPage: true, type: "jpeg", quality: 60 });
+            shots.push({ name, path });
           }
-          // تفاعل حقيقي: الحفظ يجب أن يبقى بعد إعادة التحميل، وهذا ما تغيّر بعد إزالة قواعد الـeffects.
-          const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
-          const page = await ctx.newPage();
-          await page.goto(base + "/journey", { waitUntil: "networkidle" });
-          const goal = page.getByRole("checkbox").first();
-          await goal.waitFor();
-          await goal.click();
-          await page.reload({ waitUntil: "networkidle" });
-          const goalAfter = await page.getByRole("checkbox").first().getAttribute("aria-checked");
-          if (goalAfter !== "true") failures.push(`/journey: goal not persisted after reload (aria-checked=${goalAfter})`);
-          await page.goto(base + "/worship", { waitUntil: "networkidle" });
-          const tasbih = page.getByRole("button", { name: /تسبيح · 0 \/ 1/ }).first();
-          await tasbih.waitFor();
-          await tasbih.click();
-          await page.reload({ waitUntil: "networkidle" });
-          const completed = await page.getByText("اكتمل").count();
-          if (completed < 1) failures.push("/worship: completed dhikr not persisted after reload");
-          await ctx.close();
+
+          // الخطوط مُضمَّنة في التطبيق: أي طلب إلى خوادم Google Fonts وقت الاستخدام يُعد فشلاً.
+          const externalFontRequests = [];
+          const guardFonts = (ctx) => ctx.route(/^https?:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => {
+            externalFontRequests.push(route.request().url());
+            return route.abort();
+          });
+
+          async function openPage(mode) {
+            const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+            await guardFonts(ctx);
+            if (mode) {
+              await ctx.addInitScript(
+                ({ key, value }) => {
+                  try { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); } catch {}
+                },
+                { key: PREF_KEY, value: JSON.stringify({ dark: mode === "dark", madhhab: "shafii" }) },
+              );
+            }
+            const page = await ctx.newPage();
+            return { ctx, page };
+          }
+
+          const themeOf = (page) => page.evaluate(() => ({
+            attr: document.documentElement.dataset.theme,
+            scheme: getComputedStyle(document.documentElement).colorScheme,
+          }));
+
+          const shotName = { "/": "home", "/prayer": "prayer", "/worship": "worship", "/journey": "journey", "/tasbeeh": "tasbeeh", "/backup": "backup" };
+          const fmt = (x) => (typeof x === "string" ? x : `${x.tag} "${x.text || ""}" ${x.ratio ?? ""} ${x.fg ?? ""}/${x.bg ? "/" + x.bg : x.control ? "control" : ""} .${(x.cls || "").split(" ").slice(0, 6).join(".")}`);
+          const { mkdirSync, writeFileSync } = await import("node:fs");
+          mkdirSync("/tmp/pw/shots", { recursive: true });
+          function judgeScan(mode, where, result) {
+            const label = `${mode} ${where}`;
+            writeFileSync(`/tmp/pw/shots/scan-${mode}-${where.replace(/[^a-z0-9]+/gi, "_")}.json`, JSON.stringify(result, null, 1));
+            const lows = result.low.map((x) => `low contrast ${fmt(x)}`);
+            const lights = result.light.map((x) => `light surface ${fmt(x)}`);
+            const edges = (result.borders || []).map((x) => `control border ${fmt(x)}`);
+            const all = [...lows, ...lights, ...edges];
+            if (!all.length) return;
+            // كل الأوضاع مُلزِمة الآن: الحدّ الأدنى AA للنص، و3:1 لحدود الحقول.
+            failures.push(`${label} (${all.length}): ${all.slice(0, 8).join(" | ")}${all.length > 8 ? ` (+${all.length - 8} more)` : ""}`);
+          }
+
+          // 1) كل صفحة في الوضعين: السمة صحيحة، لا أخطاء، لا روابط أو نصوص لأقسام محذوفة، والأزرار الخضراء كما هي، وتباين النص.
+          for (const mode of ["light", "dark"]) {
+            for (const route of routes) {
+              const { ctx, page } = await openPage(mode);
+              const problems = [];
+              page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+              page.on("console", (m) => { if (m.type() === "error") problems.push(`console.error: ${m.text()}`); });
+              const response = await page.goto(base + route, { waitUntil: "networkidle" });
+              if (!response || response.status() >= 400) failures.push(`${mode} ${route}: HTTP ${response?.status()}`);
+              const t = await themeOf(page);
+              if (t.attr !== mode || t.scheme !== mode) failures.push(`${mode} ${route}: theme is ${JSON.stringify(t)}`);
+              const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+              if (overflow) notes.push(`${mode} ${route}: horizontal page scroll at 390px`);
+              const fatal = problems.filter((p) => p.startsWith("pageerror") || fatalPattern.test(p));
+              const other = problems.filter((p) => !fatal.includes(p));
+              if (other.length) notes.push(`${mode} ${route} (non-fatal): ${other.join(" | ")}`);
+              if (fatal.length) failures.push(`${mode} ${route}: ${fatal.join(" | ")}`);
+
+              const scope = await page.evaluate(() => {
+                const text = document.body.innerText;
+                const removedLinks = [...document.querySelectorAll("a")].filter((a) => /\/(quran|deeds|knowledge)(\/|$)/.test(a.getAttribute("href") || "")).length;
+                const primaryBg = [...new Set([...document.querySelectorAll('main button[class*="bg-[#174c38]"]')].map((el) => getComputedStyle(el).backgroundColor))];
+                return { removedWording: /القرآن|أعمال الخير/.test(text), removedLinks, primaryBg };
+              });
+              if (scope.removedWording) failures.push(`${mode} ${route}: removed-section wording is visible`);
+              if (scope.removedLinks) failures.push(`${mode} ${route}: links to removed sections`);
+              if (scope.primaryBg.some((c) => c !== "rgb(23, 76, 56)")) failures.push(`${mode} ${route}: green button color changed: ${scope.primaryBg.join(", ")}`);
+
+              judgeScan(mode, route, await page.evaluate(SCAN));
+              await shot(page, `${mode}-${shotName[route]}`);
+
+              if (route === "/prayer") {
+                // حالة "مُحدَّد" لمربع الصلاة: تُفحص حدوده وتباينه في الوضعين.
+                await page.getByRole("checkbox", { name: "الفجر" }).check();
+                judgeScan(mode, "/prayer checked", await page.evaluate(SCAN));
+                await shot(page, `${mode}-prayer-checked`);
+              }
+
+              if (route === "/" && mode === "light") {
+                const result = await page.evaluate(() => {
+                  const links = [...document.querySelectorAll("a")].filter((a) => /\/(prayer|worship|tasbeeh|journey)$/.test(a.getAttribute("href") || ""));
+                  const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
+                  return {
+                    sectionLinks: links.length,
+                    direction: getComputedStyle(document.documentElement).direction,
+                    hasFlex: all.some((cs) => cs.display === "flex"),
+                    hasRoundedCard: all.some((cs) => parseFloat(cs.borderTopLeftRadius) >= 12),
+                  };
+                });
+                await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
+                // الخط العربي يجب أن يُحمَّل من التطبيق نفسه، لا من خطوط الجهاز.
+                const fonts = await page.evaluate(async () => {
+                  await document.fonts.ready;
+                  return [...document.fonts].filter((f) => /Noto/.test(f.family)).map((f) => ({ family: f.family, status: f.status }));
+                });
+                console.log("fonts:", JSON.stringify(fonts));
+                if (!fonts.some((f) => f.status === "loaded")) failures.push("/: bundled Arabic web font did not load");
+                console.log(JSON.stringify(result));
+                if (!(result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
+                  failures.push("/: home styling check failed");
+                }
+              }
+              if (route === "/") {
+                // لوحة الإعدادات المفتوحة (عناصر الإدخال والاختيار) في هذا الوضع.
+                await page.getByRole("button", { name: "الإعدادات" }).click();
+                await page.waitForSelector("#madhhab");
+                judgeScan(mode, "/ settings panel", await page.evaluate(SCAN));
+                await shot(page, `${mode}-home-settings`);
+              }
+              await ctx.close();
+            }
+          }
+
+          // 2) استمرار الوضع الداكن عند التنقل وإعادة التحميل، وعمل زر التبديل في الاتجاهين.
+          {
+            const { ctx, page } = await openPage("dark");
+            await page.goto(base + "/", { waitUntil: "networkidle" });
+            await page.getByRole("link", { name: /الصلاة والقبلة/ }).first().click();
+            await page.waitForURL("**/prayer");
+            if ((await themeOf(page)).attr !== "dark") failures.push("nav home→prayer: dark theme lost");
+            await page.getByRole("link", { name: /العودة إلى العبادات/ }).click();
+            await page.waitForURL("**/worship");
+            if ((await themeOf(page)).attr !== "dark") failures.push("nav prayer→worship: dark theme lost");
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await themeOf(page)).attr !== "dark") failures.push("/worship: dark theme lost after reload");
+            await page.goto(base + "/journey", { waitUntil: "networkidle" });
+            if ((await themeOf(page)).attr !== "dark") failures.push("/journey: dark theme not restored on load");
+            await page.getByRole("button", { name: "تغيير المظهر" }).click();
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await themeOf(page)).attr !== "light") failures.push("/journey: switch to light did not persist after reload");
+            await page.getByRole("button", { name: "تغيير المظهر" }).click();
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await themeOf(page)).attr !== "dark") failures.push("/journey: switch back to dark did not persist after reload");
+            await ctx.close();
+          }
+
+          // 3) حفظ الصلاة والأذكار والهدف الشخصي بعد إعادة التحميل، وانعكاس الصلاة في الرحلة تلقائياً.
+          {
+            const { ctx, page } = await openPage(null);
+            await page.goto(base + "/prayer", { waitUntil: "networkidle" });
+            const fajr = page.getByRole("checkbox", { name: "الفجر" });
+            await fajr.waitFor();
+            await fajr.check();
+            await page.reload({ waitUntil: "networkidle" });
+            if (!(await page.getByRole("checkbox", { name: "الفجر" }).isChecked())) failures.push("/prayer: fajr not persisted after reload");
+            await page.goto(base + "/journey", { waitUntil: "networkidle" });
+            if ((await page.getByText("1 من 5").count()) < 1) failures.push("/journey: prayer logged on /prayer not reflected automatically");
+
+            await page.getByLabel("هدف جديد").fill("هدف اختبار");
+            await page.getByRole("button", { name: "إضافة" }).click();
+            const goal = page.getByRole("checkbox", { name: "تمّ: هدف اختبار" });
+            await goal.waitFor();
+            await goal.click();
+            await page.reload({ waitUntil: "networkidle" });
+            if (!(await page.getByRole("checkbox", { name: "تمّ: هدف اختبار" }).isChecked())) failures.push("/journey: personal goal not persisted after reload");
+
+            await page.goto(base + "/worship", { waitUntil: "networkidle" });
+            const tasbih = page.getByRole("button", { name: /تسبيح · 0 \/ 1/ }).first();
+            await tasbih.waitFor();
+            await tasbih.click();
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await page.getByText("اكتمل").count()) < 1) failures.push("/worship: completed dhikr not persisted after reload");
+            await ctx.close();
+          }
+
+          // 4) المسارات المحذوفة تعيد 404.
+          {
+            const gone = await browser.newPage();
+            for (const removed of ["/quran", "/deeds", "/knowledge"]) {
+              const res = await gone.goto(base + removed, { waitUntil: "networkidle" });
+              if (!res || res.status() !== 404) failures.push(`${removed}: expected 404, got ${res?.status()}`);
+            }
+            await gone.close();
+          }
+
+          // 5) مواقيت الصلاة: تُجلب بعد تحديد الموقع، وتبقى ظاهرة بعد إعادة التحميل دون شبكة (من التخزين المحلي).
+          {
+            const fixture = {
+              code: 200,
+              status: "OK",
+              data: {
+                timings: { Fajr: "05:12", Sunrise: "06:41", Dhuhr: "11:58", Asr: "14:52", Maghrib: "17:11", Isha: "18:35" },
+                date: { readable: "15 Dec 2026", hijri: { date: "24", month: { ar: "جمادى الآخرة" } } },
+                meta: { timezone: "Asia/Damascus", method: { name: "Umm Al-Qura" } },
+              },
+            };
+            const ctx = await browser.newContext({
+              viewport: { width: 390, height: 844 },
+              locale: "ar-SA",
+              geolocation: { latitude: 33.5138, longitude: 36.2765 },
+              permissions: ["geolocation"],
+            });
+            await guardFonts(ctx);
+            const requested = [];
+            await ctx.route(/^https:\/\/api\.aladhan\.com\//, (route) => {
+              requested.push(route.request().url());
+              return route.fulfill({ contentType: "application/json", body: JSON.stringify(fixture) });
+            });
+            const page = await ctx.newPage();
+            await page.goto(base + "/prayer", { waitUntil: "networkidle" });
+            await page.getByRole("button", { name: "تحديد موقعي وعرض المواقيت" }).click();
+            try {
+              await page.getByText("05:12").first().waitFor({ timeout: 15000 });
+            } catch {
+              failures.push("/prayer: fetched timings were not displayed");
+            }
+            if (!requested.some((u) => u.includes("latitude=33.5138") && u.includes("longitude=36.2765"))) {
+              failures.push("/prayer: timings request did not carry the device location");
+            }
+            await ctx.unroute(/^https:\/\/api\.aladhan\.com\//);
+            await ctx.route(/^https:\/\/api\.aladhan\.com\//, (route) => route.abort());
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await page.getByText("05:12").count()) < 1) failures.push("/prayer: saved timings not shown after reload without network");
+            await ctx.close();
+          }
+
           await browser.close();
+          if (externalFontRequests.length) failures.push(`external font requests: ${externalFontRequests.slice(0, 3).join(" | ")}`);
+          // صور الصفحات تُطبع بترميز base64 داخل السجل، لأن رفع الـartifacts غير متاح من هذه البيئة.
+          const { readFileSync } = await import("node:fs");
+          for (const s of shots) {
+            console.log(`IMGSTART ${s.name}`);
+            console.log(readFileSync(s.path).toString("base64"));
+            console.log("IMGEND");
+          }
           if (notes.length) console.log(notes.join("\n"));
           if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
-          console.log(`Checked ${routes.length} routes: no page errors or hydration mismatches. Home styling check passed.`);
+          console.log(`Checked ${routes.length} routes in light and dark: no page errors, theme persisted, no unreadable text or light surfaces in dark mode.`);
           EOF
           node /tmp/pw/check.mjs
 
-      - name: Upload home page screenshot
+      - name: Upload visual review screenshots and contrast reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: home-390-screenshot
-          path: /tmp/pw/home-390.png
+          name: sakinah-visual-review
+          path: |
+            /tmp/pw/shots/
+            /tmp/pw/home-390.png
           if-no-files-found: warn

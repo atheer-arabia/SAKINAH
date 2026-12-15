@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme";
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 
@@ -144,29 +145,32 @@ export default function BackupPage() {
   return (
     <main dir="rtl" className="min-h-screen bg-[#f7f8f3] px-4 py-7 text-[#24372d]">
       <div className="mx-auto max-w-2xl">
-        <Link href="/" className="text-sm font-semibold text-[#718176]">← العودة إلى الرئيسية</Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" className="text-sm font-semibold text-[#5e6b62]">← العودة إلى الرئيسية</Link>
+          <ThemeToggle />
+        </div>
         <header className="mb-7 mt-8">
-          <p className="mb-2 text-sm font-medium text-[#8b9b70]">سَكِينَة · حماية بياناتك</p>
+          <p className="mb-2 text-sm font-medium text-[#606b4d]">سَكِينَة · حماية بياناتك</p>
           <h1 className="text-3xl font-bold">النسخ الاحتياطي والاستعادة</h1>
-          <p className="mt-3 text-sm leading-7 text-[#718176]">احفظ تقدمك وبياناتك المحلية في ملف على جهازك، واستعدها عند تغيير الجهاز أو المتصفح.</p>
+          <p className="mt-3 text-sm leading-7 text-[#5e6b62]">احفظ تقدمك وبياناتك المحلية في ملف على جهازك، واستعدها عند تغيير الجهاز أو المتصفح.</p>
         </header>
 
         <section className="rounded-3xl border border-[#e1e9df] bg-white p-5 shadow-sm sm:p-6">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eaf1e9] text-2xl text-[#315c43]">↓</div>
           <h2 className="mt-4 text-lg font-bold text-[#315c43]">إنشاء نسخة احتياطية</h2>
-          <p className="mt-2 text-sm leading-7 text-[#718176]">يجمع جميع مفاتيح التخزين المحلي التي تبدأ بـ sakina.، بما فيها بيانات القرآن والحفظ والمراجعة والتسميع والأذكار والأهداف والتفضيلات.</p>
+          <p className="mt-2 text-sm leading-7 text-[#5e6b62]">يجمع جميع مفاتيح التخزين المحلي التي تبدأ بـ sakina.، بما فيها بيانات الأذكار والمسبحة والرحلة والتفضيلات، والبيانات القديمة المحفوظة على جهازك.</p>
           <button type="button" onClick={exportBackup} className="mt-5 w-full rounded-full bg-[#175c40] px-5 py-3 text-sm font-semibold text-white">تنزيل النسخة الاحتياطية JSON</button>
         </section>
 
         <section className="mt-4 rounded-3xl border border-[#e1e9df] bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5edda] text-2xl text-[#8b6b2e]">↑</div>
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5edda] text-2xl text-[#80622a]">↑</div>
           <h2 className="mt-4 text-lg font-bold text-[#315c43]">استعادة نسخة سابقة</h2>
-          <p className="mt-2 text-sm leading-7 text-[#718176]">اختر ملف JSON صادر من سكينة. سيُفحص قبل الاستعادة، ولن تتغير بياناتك بمجرد اختياره.</p>
+          <p className="mt-2 text-sm leading-7 text-[#5e6b62]">اختر ملف JSON صادر من سكينة. سيُفحص قبل الاستعادة، ولن تتغير بياناتك بمجرد اختياره.</p>
           <input ref={inputRef} type="file" accept=".json,application/json" onChange={inspectFile} className="mt-4 block w-full rounded-xl border border-[#dfe6dc] bg-[#fbfcf9] p-3 text-sm text-[#52685a] file:ml-3 file:rounded-full file:border-0 file:bg-[#eaf1e9] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#315c43]" />
           {preview && <div className="mt-4 rounded-2xl border border-[#e5e9df] bg-[#f7f9f4] p-4">
             <p className="font-bold text-[#315c43]">ملف جاهز للاستعادة</p>
-            <p className="mt-2 text-sm text-[#718176]">عدد السجلات: {preview.entries.length}</p>
-            <p className="mt-1 text-xs text-[#849187]">تاريخ إنشاء النسخة: {preview.createdAt ? new Date(preview.createdAt).toLocaleString("ar") : "غير محدد"}</p>
+            <p className="mt-2 text-sm text-[#5e6b62]">عدد السجلات: {preview.entries.length}</p>
+            <p className="mt-1 text-xs text-[#606a63]">تاريخ إنشاء النسخة: {preview.createdAt ? new Date(preview.createdAt).toLocaleString("ar") : "غير محدد"}</p>
             <button type="button" disabled={busy} onClick={restoreBackup} className="mt-4 w-full rounded-full bg-[#8b6b2e] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? "جارٍ الاستعادة..." : "استعادة هذه النسخة واستبدال البيانات الحالية"}</button>
           </div>}
         </section>
@@ -174,7 +178,7 @@ export default function BackupPage() {
         {status && <p role="status" className="mt-4 rounded-2xl border border-[#d7e6d4] bg-[#eef5eb] p-4 text-sm leading-7 text-[#315c43]">{status}</p>}
         {error && <p role="alert" className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-800">{error}</p>}
 
-        <aside className="mt-5 rounded-2xl bg-[#f0f3ec] p-4 text-xs leading-7 text-[#718176]">
+        <aside className="mt-5 rounded-2xl bg-[#f0f3ec] p-4 text-xs leading-7 text-[#5e6b62]">
           <p className="font-bold text-[#52685a]">ملاحظات مهمة</p>
           <ul className="mt-2 list-disc space-y-1 pr-5">
             <li>الاستعادة تستبدل بيانات سكينة المحلية الحالية، ولا تمس بيانات المواقع أو التطبيقات الأخرى.</li>

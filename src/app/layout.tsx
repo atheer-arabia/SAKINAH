@@ -1,9 +1,27 @@
 import type { Metadata } from "next";
+import { Noto_Naskh_Arabic, Noto_Sans_Arabic } from "next/font/google";
 import "./globals.css";
+import "./dark-theme.css";
+import { THEME_BOOT_SCRIPT } from "@/lib/preferences";
+import { ThemeSync } from "@/components/theme";
+
+// Arabic text is loaded with the app instead of relying on fonts installed on the device.
+const notoSansArabic = Noto_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-arabic",
+  display: "swap",
+});
+const notoNaskhArabic = Noto_Naskh_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-naskh",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "سَكِينَة | رفيق المسلم اليومي",
-  description: "سكينة: رفيق المسلم اليومي للقرآن والعبادات والعلم الشرعي.",
+  description: "سكينة: رفيق المسلم اليومي للأذكار والأدعية وتنظيم الصلاة.",
   applicationName: "سَكِينَة",
   appleWebApp: {
     capable: true,
@@ -14,8 +32,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ar" dir="rtl">
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang="ar" dir="rtl" className={`${notoSansArabic.variable} ${notoNaskhArabic.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen antialiased">
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }
