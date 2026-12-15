@@ -4,7 +4,7 @@
 // المصدر الوحيد لإنجاز الصلوات والأذكار والتسبيح في رحلتي.
 // المفاتيح القديمة لا تُحذف ولا تُعدَّل؛ تُقرأ مرة واحدة عند الترحيل فقط.
 
-export const WORSHIP_RECORD_VERSION = 2;
+export const WORSHIP_RECORD_VERSION = 3;
 
 export const PRAYER_IDS = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
 export type PrayerId = (typeof PRAYER_IDS)[number];
@@ -22,6 +22,9 @@ export type AdhkarPeriod = "morning" | "evening";
 // الهدف اليومي للتسبيح المعتمد في رحلتي. قيمة افتراضية قابلة للتغيير لاحقاً.
 export const TASBEEH_DAILY_TARGET = 33;
 
+export const GOOD_DEED_IDS = ["parents", "charity", "family", "kindness", "smile", "service"] as const;
+export type GoodDeedId = (typeof GOOD_DEED_IDS)[number];
+
 const MAX_PERSONAL_GOALS = 10;
 const MAX_GOAL_TEXT_LENGTH = 60;
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -31,6 +34,7 @@ export type DayRecord = {
   adhkar: Partial<Record<AdhkarPeriod, boolean>>;
   tasbeeh: number;
   personal: Record<string, boolean>;
+  goodDeeds: Partial<Record<GoodDeedId, boolean>>;
 };
 
 export type PersonalGoal = { id: string; text: string };
@@ -41,7 +45,7 @@ export type WorshipRecord = {
   personalGoals: PersonalGoal[];
 };
 
-export const EMPTY_DAY: DayRecord = { prayers: {}, adhkar: {}, tasbeeh: 0, personal: {} };
+export const EMPTY_DAY: DayRecord = { prayers: {}, adhkar: {}, tasbeeh: 0, personal: {}, goodDeeds: {} };
 
 export function emptyRecord(): WorshipRecord {
   return { version: WORSHIP_RECORD_VERSION, days: {}, personalGoals: [] };
@@ -56,7 +60,7 @@ function isDateKey(value: unknown): value is string {
 }
 
 function sanitizeDay(raw: unknown): DayRecord {
-  if (!isPlainObject(raw)) return { ...EMPTY_DAY, prayers: {}, adhkar: {}, personal: {} };
+  if (!isPlainObject(raw)) return { ...EMPTY_DAY, prayers: {}, adhkar: {}, personal: {}, goodDeeds: {} };
   const prayers: Partial<Record<PrayerId, boolean>> = {};
   if (isPlainObject(raw.prayers)) {
     for (const id of PRAYER_IDS) if (raw.prayers[id] === true) prayers[id] = true;
@@ -71,7 +75,11 @@ function sanitizeDay(raw: unknown): DayRecord {
   if (isPlainObject(raw.personal)) {
     for (const [id, value] of Object.entries(raw.personal)) if (value === true) personal[id] = true;
   }
-  return { prayers, adhkar, tasbeeh, personal };
+  const goodDeeds: Partial<Record<GoodDeedId, boolean>> = {};
+  if (isPlainObject(raw.goodDeeds)) {
+    for (const id of GOOD_DEED_IDS) if (raw.goodDeeds[id] === true) goodDeeds[id] = true;
+  }
+  return { prayers, adhkar, tasbeeh, personal, goodDeeds };
 }
 
 function sanitizeGoals(raw: unknown): PersonalGoal[] {
@@ -95,7 +103,7 @@ export function parseRecord(raw: string | null): WorshipRecord {
   if (!raw) return emptyRecord();
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!isPlainObject(parsed) || parsed.version !== WORSHIP_RECORD_VERSION) return emptyRecord();
+    if (!isPlainObject(parsed) || (parsed.version !== 2 && parsed.version !== WORSHIP_RECORD_VERSION)) return emptyRecord();
     const days: Record<string, DayRecord> = {};
     if (isPlainObject(parsed.days)) {
       for (const [date, value] of Object.entries(parsed.days)) {
@@ -113,7 +121,7 @@ export function serializeRecord(record: WorshipRecord): string {
 }
 
 function dayOf(record: WorshipRecord, date: string): DayRecord {
-  return record.days[date] ? record.days[date] : { ...EMPTY_DAY, prayers: {}, adhkar: {}, personal: {} };
+  return record.days[date] ? record.days[date] : { ...EMPTY_DAY, prayers: {}, adhkar: {}, personal: {}, goodDeeds: {} };
 }
 
 function withDay(record: WorshipRecord, date: string, day: DayRecord): WorshipRecord {
@@ -141,6 +149,15 @@ export function addTasbeeh(record: WorshipRecord, date: string, delta: number): 
   if (!Number.isSafeInteger(delta)) return record;
   const day = dayOf(record, date);
   return withDay(record, date, { ...day, tasbeeh: Math.max(0, day.tasbeeh + delta) });
+}
+
+export function setGoodDeed(record: WorshipRecord, date: string, deedId: GoodDeedId, done: boolean): WorshipRecord {
+  if (!GOOD_DEED_IDS.includes(deedId)) return record;
+  const day = dayOf(record, date);
+  const goodDeeds = { ...day.goodDeeds };
+  if (done) goodDeeds[deedId] = true;
+  else delete goodDeeds[deedId];
+  return withDay(record, date, { ...day, goodDeeds });
 }
 
 export function setPersonalDone(record: WorshipRecord, date: string, goalId: string, done: boolean): WorshipRecord {
@@ -180,6 +197,9 @@ export type DaySummary = {
   tasbeehTarget: number;
   tasbeehDone: boolean;
   personal: { id: string; text: string; done: boolean }[];
+  goodDeeds: Record<GoodDeedId, boolean>;
+  goodDeedsDone: number;
+  goodDeedsTotal: number;
   // عدد الأهداف الآلية المكتملة من أصل أربعة: الصلوات الخمس، أذكار الصباح، أذكار المساء، التسبيح.
   autoCompleted: number;
   autoTotal: number;
@@ -193,6 +213,9 @@ export function summarizeDay(record: WorshipRecord, date: string): DaySummary {
   const adhkarMorning = day.adhkar.morning === true;
   const adhkarEvening = day.adhkar.evening === true;
   const tasbeehDone = day.tasbeeh >= TASBEEH_DAILY_TARGET;
+  const goodDeeds = {} as Record<GoodDeedId, boolean>;
+  for (const id of GOOD_DEED_IDS) goodDeeds[id] = day.goodDeeds[id] === true;
+  const goodDeedsDone = GOOD_DEED_IDS.filter((id) => goodDeeds[id]).length;
   const allPrayers = prayersDone === PRAYER_IDS.length;
   const autoCompleted = [allPrayers, adhkarMorning, adhkarEvening, tasbeehDone].filter(Boolean).length;
   return {
@@ -206,6 +229,9 @@ export function summarizeDay(record: WorshipRecord, date: string): DaySummary {
     tasbeehTarget: TASBEEH_DAILY_TARGET,
     tasbeehDone,
     personal: record.personalGoals.map((goal) => ({ id: goal.id, text: goal.text, done: day.personal[goal.id] === true })),
+    goodDeeds,
+    goodDeedsDone,
+    goodDeedsTotal: GOOD_DEED_IDS.length,
     autoCompleted,
     autoTotal: 4,
   };
@@ -216,11 +242,12 @@ export function summarizeDay(record: WorshipRecord, date: string): DaySummary {
 // - sakina.adhkar.completion-history.v1: { "YYYY-MM-DD": { morning, evening } }
 // - sakina.journey.history.v1: [{ date, goals: { adhkar, prayer, ... } }]
 // الإنجاز القديم للصلاة كان علامة عامة، فيُعامل كأنه أُنجز للصلوات الخمس في ذلك اليوم.
-// علامة goodDeed تُتجاهل لأن ميزة أعمال الخير أُزيلت من هذا النطاق.
+// تُرحَّل قائمة أعمال الخير اليومية القديمة إلى سجل اليوم نفسه.
 export type LegacySources = {
   tracker?: string | null;
   completionHistory?: string | null;
   journeyHistory?: string | null;
+  goodDeeds?: string | null;
 };
 
 function parseJsonSafe(raw: string | null | undefined): unknown {
@@ -250,8 +277,8 @@ function mergeLegacyDay(record: WorshipRecord, date: string, legacy: { prayer?: 
   return next;
 }
 
-export function migrateLegacy(sources: LegacySources): WorshipRecord {
-  let record = emptyRecord();
+export function migrateLegacy(sources: LegacySources, base: WorshipRecord = emptyRecord()): WorshipRecord {
+  let record = { ...base, version: WORSHIP_RECORD_VERSION as typeof WORSHIP_RECORD_VERSION };
 
   const tracker = parseJsonSafe(sources.tracker);
   if (isPlainObject(tracker) && isPlainObject(tracker.days)) {
@@ -272,6 +299,15 @@ export function migrateLegacy(sources: LegacySources): WorshipRecord {
     for (const entry of history) {
       if (isPlainObject(entry) && isDateKey(entry.date) && isPlainObject(entry.goals)) {
         record = mergeLegacyDay(record, entry.date, entry.goals);
+      }
+    }
+  }
+
+  const oldDeeds = parseJsonSafe(sources.goodDeeds);
+  if (isPlainObject(oldDeeds) && isDateKey(oldDeeds.date) && Array.isArray(oldDeeds.done)) {
+    for (const id of oldDeeds.done) {
+      if (typeof id === "string" && GOOD_DEED_IDS.includes(id as GoodDeedId)) {
+        record = setGoodDeed(record, oldDeeds.date, id as GoodDeedId, true);
       }
     }
   }
