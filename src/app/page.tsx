@@ -61,15 +61,16 @@ function nextPrayer(times: PrayerTimes | null) {
   const prayers = [
     ["Fajr", "الفجر"], ["Dhuhr", "الظهر"], ["Asr", "العصر"], ["Maghrib", "المغرب"], ["Isha", "العشاء"],
   ] as const;
-  const next = prayers.map(([key, label]) => {
+  const candidates: { label: string; time: string; at: Date }[] = [];
+  for (const [key, label] of prayers) {
     const match = times[key].match(/^(\d{1,2}):(\d{2})/);
-    if (!match) return null;
+    if (!match) continue;
     const at = new Date(now);
     at.setHours(Number(match[1]), Number(match[2]), 0, 0);
     if (at.getTime() <= now.getTime()) at.setDate(at.getDate() + 1);
-    return { label, time: times[key].slice(0, 5), at };
-  }).filter((item): item is { label: string; time: string; at: Date } => item !== null)
-    .sort((a, b) => a.at.getTime() - b.at.getTime())[0];
+    candidates.push({ label, time: times[key].slice(0, 5), at });
+  }
+  const next = candidates.sort((a, b) => a.at.getTime() - b.at.getTime())[0];
   if (!next) return null;
   return { ...next, remaining: Math.max(0, Math.floor((next.at.getTime() - now.getTime()) / 60000)) };
 }
