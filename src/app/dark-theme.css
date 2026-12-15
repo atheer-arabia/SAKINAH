@@ -84,7 +84,25 @@ html[data-theme="dark"] input[type="file"]::file-selector-button {
 }
 html[data-theme="dark"] main ::selection { color: #101b17; background: #e9d49a; }
 
+/* Checkboxes in dark mode: a light edge on the dark surface, filled green when checked. */
+html[data-theme="dark"] main input[type="checkbox"] {
+  background: #1a2a23;
+  border-color: #b8ad8c;
+}
+html[data-theme="dark"] main input[type="checkbox"]:checked {
+  background: #2d7b59;
+  border-color: #2d7b59;
+}
+html[data-theme="dark"] main label[class*="bg-[#174c38]"] input[type="checkbox"]:checked {
+  background: #e8d49b;
+  border-color: #e8d49b;
+}
+html[data-theme="dark"] main label[class*="bg-[#174c38]"] input[type="checkbox"]:checked::after {
+  border-color: #174c38;
+}
+
 /* Color utilities used in the app, mapped to the dark palette. */
+html[data-theme="dark"] [class~="bg-[#4a7550]"] { background-color: #8fc49c; }
 html[data-theme="dark"] [class~="bg-[#dbe4d9]"] { background-color: #1a2a23; }
 html[data-theme="dark"] [class~="bg-[#e3ece0]"] { background-color: #1a2a23; }
 html[data-theme="dark"] [class~="bg-[#e7efe7]"] { background-color: #1a2a23; }

@@ -68,7 +68,7 @@ export default function Home() {
           </Link>)}
         </div>
       </section>
-      <section className="water-card mt-7 rounded-3xl p-5 text-center"><p className="text-sm font-semibold text-[#7c6433]">﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾</p><p className="mt-2 text-xs text-[#616a63]">سَكِينَة · رفيقك اليومي للعبادة</p></section>
+      <section className="water-card mt-7 rounded-3xl p-5 text-center"><p className="text-sm font-semibold text-[#7c6433]">خطوة صغيرة مع الذكر، وطمأنينة تكبر يوماً بعد يوم.</p><p className="mt-2 text-xs text-[#616a63]">سَكِينَة · رفيقك اليومي للعبادة</p></section>
       <footer className="pb-5 pt-5 text-center text-xs text-[#616962]">التقنية بذكاء، والحياة ببساطة.</footer>
     </div>
   </main>;

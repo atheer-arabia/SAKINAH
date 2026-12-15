@@ -22,7 +22,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
+  --font-sans: var(--font-noto-arabic), var(--font-noto-naskh), "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -42,17 +42,17 @@ body {
     radial-gradient(ellipse at 94% 30%, rgba(23, 103, 71, 0.09), transparent 38rem),
     linear-gradient(145deg, #fbfcf8 0%, #f3f6ef 48%, #f8f7f0 100%);
   background-attachment: fixed;
-  font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
+  font-family: var(--font-noto-arabic), var(--font-noto-naskh), "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
   font-feature-settings: "kern";
   text-rendering: optimizeLegibility;
 }
 
 body, button, input, select, textarea {
-  font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
+  font-family: var(--font-noto-arabic), var(--font-noto-naskh), "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif;
 }
 
 main {
-  font-family: "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif !important;
+  font-family: var(--font-noto-arabic), var(--font-noto-naskh), "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif !important;
   letter-spacing: normal;
 }
 
@@ -245,4 +245,48 @@ main :where(input, select, textarea)[class*="border-"] {
 main :where(input, select, textarea):focus {
   border-color: #8a6a31;
   box-shadow: 0 0 0 3px rgba(232,212,155,.22);
+}
+
+/* Checkboxes: a visible box in both states. Unchecked = white box with a 2px edge;
+   checked = filled green with a white tick. Checked tiles on the dark green fill
+   (prayer) use a gold box with a green tick. Dark mode is in dark-theme.css. */
+main input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 2px solid #5f7368;
+  border-radius: 6px;
+  background: #ffffff;
+  background-image: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+main input[type="checkbox"]::after {
+  content: "";
+  width: 28%;
+  height: 52%;
+  border: solid transparent;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-8%) rotate(45deg);
+}
+main input[type="checkbox"]:checked {
+  background: #175c40;
+  border-color: #175c40;
+}
+main input[type="checkbox"]:checked::after {
+  border-color: #ffffff;
+}
+main label[class*="bg-[#174c38]"] input[type="checkbox"]:checked {
+  background: #e8d49b;
+  border-color: #e8d49b;
+}
+main label[class*="bg-[#174c38]"] input[type="checkbox"]:checked::after {
+  border-color: #174c38;
+}
+main input[type="checkbox"]:focus-visible {
+  outline: 3px solid #8a6a31;
+  outline-offset: 2px;
 }

@@ -381,7 +381,7 @@ export default function WorshipPage() {
           <span className="text-lg font-bold tabular-nums text-[#4d6f55]">{Math.round((completed / total) * 100)}%</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-[#edf2e9]">
-          <div className="h-full rounded-full bg-[#6d936d] transition-all" style={{ width: `${(completed / total) * 100}%` }} />
+          <div className="h-full rounded-full bg-[#4a7550] transition-all" style={{ width: `${(completed / total) * 100}%` }} />
         </div>
       </section>
 

@@ -68,7 +68,7 @@ test("boot script never throws when storage is blocked", () => {
 
 // كل لون مستخدم في الواجهة يجب أن يكون له تحويل داكن، أو أن يكون مدرجاً هنا صراحةً كلون علامة يعمل على الخلفيتين.
 const KEEP = new Set([
-  "bg-[#174c38]", "bg-[#175c40]", "hover:bg-[#244a34]", "bg-[#6d936d]", "bg-[#8b6b2e]", "bg-[#e9d49a]",
+  "bg-[#174c38]", "bg-[#175c40]", "hover:bg-[#244a34]", "bg-[#8b6b2e]", "bg-[#e9d49a]",
   "bg-[#101b17]", "bg-[#ffffff30]", "border-[#ffffff18]", "text-white", "text-[#e9d49a]", "text-[#f0dfae]",
   "text-[#f5f0e5]", "text-[#e7efe7]", "text-[#e0eee5]", "text-[#b6c5b9]", "text-[#aab9ae]", "text-[#e7d9ad]",
   "text-[#aab5aa]", "text-amber-800", "text-[#9fdcbf]",

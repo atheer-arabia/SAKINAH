@@ -47,6 +47,37 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Arabic glyphs used in the source are covered by the bundled fonts
+        run: |
+          python3 -m venv /tmp/glyph-venv
+          /tmp/glyph-venv/bin/pip install --quiet fonttools brotli
+          /tmp/glyph-venv/bin/python - <<'PY'
+          import glob, os, sys
+          from fontTools.ttLib import TTFont
+          # Arabic script blocks, including presentation forms.
+          RANGES = [(0x0600, 0x06FF), (0x0750, 0x077F), (0x08A0, 0x08FF), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)]
+          used = {}
+          for root, _, files in os.walk("src"):
+              for name in files:
+                  if not name.endswith((".ts", ".tsx")):
+                      continue
+                  path = os.path.join(root, name)
+                  for ch in open(path, encoding="utf8").read():
+                      cp = ord(ch)
+                      if any(a <= cp <= b for a, b in RANGES):
+                          used.setdefault(cp, path)
+          covered = set()
+          fonts = glob.glob(".next/static/media/*.woff2")
+          for path in fonts:
+              covered |= set(TTFont(path).getBestCmap().keys())
+          print(f"woff2 files: {len(fonts)}; Arabic codepoints in source: {len(used)}; covered by bundled fonts: {len(covered)}")
+          missing = sorted(cp for cp in used if cp not in covered)
+          for cp in missing:
+              print(f"MISSING U+{cp:04X} {chr(cp)} first seen in {used[cp]}")
+          if not fonts or missing:
+              sys.exit(1)
+          PY
+
       - name: Verify Tailwind utilities are compiled into the CSS
         run: |
           css_files=$(find .next/static -name '*.css')
@@ -155,12 +186,12 @@ jobs:
                 if (L(own) > 0.35) light.push({ tag: el.tagName.toLowerCase(), bg: getComputedStyle(el).backgroundColor, cls: String(el.className && el.className.baseVal === undefined ? el.className : "").slice(0, 120) });
               }
             }
-            // حدود الحقول وأدوات الإدخال: WCAG 1.4.11 تتطلب 3:1 مع الخلفية.
-            for (const el of document.querySelectorAll("main input:not([type=checkbox]):not([type=radio]):not([type=file]), main select, main textarea")) {
+            // حدود الحقول وأدوات الإدخال ومربعات الاختيار: WCAG 1.4.11 تتطلب 3:1 مع الخلفية المحيطة.
+            for (const el of document.querySelectorAll("main input:not([type=radio]):not([type=file]), main select, main textarea")) {
               if (!visible(el)) continue;
               const bc = parse(getComputedStyle(el).borderTopColor);
               if (!bc || parseFloat(getComputedStyle(el).borderTopWidth) === 0) continue;
-              const bg = bgOf(el);
+              const bg = bgOf(el.type === "checkbox" ? el.parentElement : el);
               const edge = over({ ...bc, a: bc.a }, bg);
               const r = ratio(edge, bg);
               if (r < 3) borders.push({ text: el.tagName.toLowerCase() + " " + (el.id || ""), ratio: +r.toFixed(2), fg: "border", bg: "", cls: String(el.className).slice(0, 120), tag: el.tagName.toLowerCase() });
@@ -241,6 +272,13 @@ jobs:
               judgeScan(mode, route, await page.evaluate(SCAN));
               await shot(page, `${mode}-${shotName[route]}`);
 
+              if (route === "/prayer") {
+                // حالة "مُحدَّد" لمربع الصلاة: تُفحص حدوده وتباينه في الوضعين.
+                await page.getByRole("checkbox", { name: "الفجر" }).check();
+                judgeScan(mode, "/prayer checked", await page.evaluate(SCAN));
+                await shot(page, `${mode}-prayer-checked`);
+              }
+
               if (route === "/" && mode === "light") {
                 const result = await page.evaluate(() => {
                   const links = [...document.querySelectorAll("a")].filter((a) => /\/(prayer|worship|tasbeeh|journey)$/.test(a.getAttribute("href") || ""));
@@ -253,6 +291,13 @@ jobs:
                   };
                 });
                 await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
+                // الخط العربي يجب أن يُحمَّل من التطبيق نفسه، لا من خطوط الجهاز.
+                const fonts = await page.evaluate(async () => {
+                  await document.fonts.ready;
+                  return [...document.fonts].filter((f) => /Noto/.test(f.family)).map((f) => ({ family: f.family, status: f.status }));
+                });
+                console.log("fonts:", JSON.stringify(fonts));
+                if (!fonts.some((f) => f.status === "loaded")) failures.push("/: bundled Arabic web font did not load");
                 console.log(JSON.stringify(result));
                 if (!(result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
                   failures.push("/: home styling check failed");
