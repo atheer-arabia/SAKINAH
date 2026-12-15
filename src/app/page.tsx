@@ -98,7 +98,7 @@ export default function Home() {
     <div className="mx-auto max-w-4xl px-4 sm:px-7">
       <header className="flex items-center justify-between py-5">
         <Link href="/" className="flex items-center gap-3" aria-label="سكينة - الرئيسية">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#174c38] text-3xl text-[#e9d49a] shadow-sm">س</div>
+          <img src="/icon.svg" alt="شعار سكينة" width="56" height="56" className="h-14 w-14 rounded-2xl object-contain shadow-sm" />
           <div><h1 className="text-xl font-bold">سَكِينَة</h1><p className="text-xs text-[#5e6b62]">رفيقك اليومي للعبادة</p></div>
         </Link>
         <div className="flex items-center gap-2">
