@@ -42,7 +42,7 @@ export default function Home() {
   const date = useClientValue(formatToday, "");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const dark = preferences.dark;
-  return <main dir="rtl" className={`min-h-screen transition-colors duration-300 ${dark ? "bg-[#101b17] text-[#f5f0e5]" : "bg-transparent text-[#20352b]"}`}>
+  return <main dir="rtl" data-theme={dark ? "dark" : "light"} className={`min-h-screen transition-colors duration-300 ${dark ? "bg-[#101b17] text-[#f5f0e5]" : "bg-transparent text-[#20352b]"}`}>
     <div className="mx-auto min-h-screen max-w-4xl px-4 pb-10 sm:px-7">
       <header className="flex items-center justify-between py-5">
         <Link href="/" className="flex items-center gap-3" aria-label="سكينة - الرئيسية">

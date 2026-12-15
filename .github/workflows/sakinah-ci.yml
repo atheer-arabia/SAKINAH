@@ -84,6 +84,15 @@ jobs:
             if (!response || response.status() >= 400) failures.push(`${route}: HTTP ${response?.status()}`);
             const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
             if (overflow) notes.push(`${route}: horizontal page scroll at 390px`);
+            const scope = await page.evaluate(() => {
+              const text = document.body.innerText;
+              const removedLinks = [...document.querySelectorAll("a")].filter((a) => /\/(quran|deeds|knowledge)(\/|$)/.test(a.getAttribute("href") || "")).length;
+              const primaryBg = [...new Set([...document.querySelectorAll('main button[class*="bg-[#174c38]"]')].map((el) => getComputedStyle(el).backgroundColor))];
+              return { removedWording: /القرآن|أعمال الخير/.test(text), removedLinks, primaryBg };
+            });
+            if (scope.removedWording) failures.push(`${route}: removed-section wording is visible`);
+            if (scope.removedLinks) failures.push(`${route}: links to removed sections`);
+            if (scope.primaryBg.some((c) => c !== "rgb(23, 76, 56)")) failures.push(`${route}: green button color changed: ${scope.primaryBg.join(", ")}`);
             const fatal = problems.filter((p) => p.startsWith("pageerror") || fatalPattern.test(p));
             const other = problems.filter((p) => !fatal.includes(p));
             if (other.length) notes.push(`${route} (non-fatal): ${other.join(" | ")}`);
@@ -107,10 +116,26 @@ jobs:
             }
             await page.close();
           }
-          // تفاعل حقيقي: الحفظ يجب أن يبقى بعد إعادة التحميل، وهذا ما تغيّر بعد إزالة قواعد الـeffects.
+          // المسارات المحذوفة يجب أن تعيد 404.
+          const gone = await browser.newPage();
+          for (const removed of ["/quran", "/deeds", "/knowledge"]) {
+            const res = await gone.goto(base + removed, { waitUntil: "networkidle" });
+            if (!res || res.status() !== 404) failures.push(`${removed}: expected 404, got ${res?.status()}`);
+          }
+          await gone.close();
+
+          // الحفظ بعد إعادة التحميل: الصلاة، وانعكاسها تلقائياً في الرحلة، ثم هدف شخصي، ثم ذكر مكتمل.
           const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
           const page = await ctx.newPage();
+          await page.goto(base + "/prayer", { waitUntil: "networkidle" });
+          const fajr = page.getByRole("checkbox", { name: "الفجر" });
+          await fajr.waitFor();
+          await fajr.check();
+          await page.reload({ waitUntil: "networkidle" });
+          if (!(await page.getByRole("checkbox", { name: "الفجر" }).isChecked())) failures.push("/prayer: fajr not persisted after reload");
           await page.goto(base + "/journey", { waitUntil: "networkidle" });
+          if ((await page.getByText("1 من 5").count()) < 1) failures.push("/journey: prayer logged on /prayer not reflected automatically");
+
           // لا توجد أهداف افتراضية؛ ننشئ هدفاً شخصياً ثم نختبر حفظ حالته.
           await page.getByLabel("هدف جديد").fill("هدف اختبار");
           await page.getByRole("button", { name: "إضافة" }).click();
@@ -118,16 +143,32 @@ jobs:
           await goal.waitFor();
           await goal.click();
           await page.reload({ waitUntil: "networkidle" });
-          const goalAfter = await page.getByRole("checkbox", { name: "تمّ: هدف اختبار" }).isChecked();
-          if (!goalAfter) failures.push("/journey: goal not persisted after reload");
+          if (!(await page.getByRole("checkbox", { name: "تمّ: هدف اختبار" }).isChecked())) failures.push("/journey: personal goal not persisted after reload");
+
           await page.goto(base + "/worship", { waitUntil: "networkidle" });
           const tasbih = page.getByRole("button", { name: /تسبيح · 0 \/ 1/ }).first();
           await tasbih.waitFor();
           await tasbih.click();
           await page.reload({ waitUntil: "networkidle" });
-          const completed = await page.getByText("اكتمل").count();
-          if (completed < 1) failures.push("/worship: completed dhikr not persisted after reload");
+          if ((await page.getByText("اكتمل").count()) < 1) failures.push("/worship: completed dhikr not persisted after reload");
           await ctx.close();
+
+          // الوضع الداكن: يُطبَّق على الصفحة الرئيسية فقط، ويبقى بعد إعادة التحميل، والوضع الفاتح يبقى كما هو.
+          const dctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+          const dpage = await dctx.newPage();
+          const themeOf = () => dpage.evaluate(() => {
+            const m = document.querySelector("main");
+            return { theme: m.dataset.theme, scheme: getComputedStyle(m).colorScheme, bg: getComputedStyle(m).backgroundColor };
+          });
+          await dpage.goto(base + "/", { waitUntil: "networkidle" });
+          const light = await themeOf();
+          if (light.theme !== "light" || light.scheme !== "light") failures.push(`/ light theme: ${JSON.stringify(light)}`);
+          await dpage.getByRole("button", { name: "تغيير المظهر" }).click();
+          await dpage.reload({ waitUntil: "networkidle" });
+          const dark = await themeOf();
+          if (dark.theme !== "dark" || dark.scheme !== "dark" || dark.bg !== "rgb(16, 27, 23)") failures.push(`/ dark theme not applied: ${JSON.stringify(dark)}`);
+          await dctx.close();
+
           await browser.close();
           if (notes.length) console.log(notes.join("\n"));
           if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
