@@ -333,6 +333,7 @@ jobs:
             await page.getByRole("link", { name: /أعمال الخير/ }).click();
             await page.waitForURL((url) => url.pathname === "/deeds");
             const nav = page.getByRole("navigation", { name: "التنقل الرئيسي" });
+            await nav.locator('a[aria-current="page"]').waitFor({ state: "attached" });
             const expectActive = async (label) => {
               const active = nav.locator('a[aria-current="page"]');
               if (await active.count() !== 1) {
