@@ -5,6 +5,7 @@ import {
   addPersonalGoal,
   addTasbeeh,
   emptyRecord,
+  setGoodDeed,
   migrateLegacy,
   parseRecord,
   removePersonalGoal,
@@ -56,6 +57,44 @@ test("التراجع عن نقرة يخصم من اليوم الذي سُجلت 
   record = addTasbeeh(record, DAY, -1);
   assert.equal(summarizeDay(record, DAY).tasbeeh, 2);
   assert.equal(summarizeDay(record, "2026-12-14").tasbeeh, 5);
+});
+
+test("أعمال الخير تُسجَّل في السجل اليومي الموحّد ويمكن إلغاء العلامة", () => {
+  let record = setGoodDeed(emptyRecord(), DAY, "parents", true);
+  record = setGoodDeed(record, DAY, "charity", true);
+  assert.equal(summarizeDay(record, DAY).goodDeeds.parents, true);
+  assert.equal(summarizeDay(record, DAY).goodDeedsDone, 2);
+  assert.equal(summarizeDay(record, DAY).goodDeedsTotal, 6);
+  record = setGoodDeed(record, DAY, "parents", false);
+  assert.equal(summarizeDay(record, DAY).goodDeeds.parents, false);
+  assert.equal(summarizeDay(record, DAY).goodDeedsDone, 1);
+});
+
+test("ترحيل الإصدار الثاني يحافظ على الصلوات والأذكار والأهداف", () => {
+  const previous = parseRecord(JSON.stringify({
+    version: 2,
+    days: { [DAY]: { prayers: { fajr: true }, adhkar: { morning: true }, tasbeeh: 12, personal: { g1: true } } },
+    personalGoals: [{ id: "g1", text: "دعاء" }],
+  }));
+  const summary = summarizeDay(previous, DAY);
+  assert.equal(previous.version, 3);
+  assert.equal(summary.prayers.fajr, true);
+  assert.equal(summary.adhkarMorning, true);
+  assert.equal(summary.tasbeeh, 12);
+  assert.equal(summary.personal[0].done, true);
+  assert.deepEqual(summary.goodDeeds, { parents: false, charity: false, family: false, kindness: false, smile: false, service: false });
+});
+
+test("ترحيل قائمة أعمال الخير القديمة يضيفها دون استبدال السجل السابق", () => {
+  const previous = setPrayer(emptyRecord(), DAY, "asr", true);
+  const migrated = migrateLegacy({
+    goodDeeds: JSON.stringify({ date: DAY, done: ["parents", "family", "unknown"] }),
+  }, previous);
+  const summary = summarizeDay(migrated, DAY);
+  assert.equal(summary.prayers.asr, true);
+  assert.equal(summary.goodDeeds.parents, true);
+  assert.equal(summary.goodDeeds.family, true);
+  assert.equal(summary.goodDeedsDone, 2);
 });
 
 test("الأهداف الشخصية الاختيارية تُضاف وتُعدَّل وتُحذف دون مسح علامات الأيام", () => {
