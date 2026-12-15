@@ -23,9 +23,14 @@ test("deeds keeps the saved storage key and format", () => {
   assert.match(source, /const KEY = "sakina\.good-deeds\.daily\.v1";/);
 });
 
-test("journey does not silently merge the separate good-deeds checklist", () => {
-  const source = readFileSync(join(root, "src/app/journey/page.tsx"), "utf8");
-  assert.doesNotMatch(source, /goodDeed/);
+test("good deeds and Journey read from the same unified worship record", () => {
+  const deeds = readFileSync(join(root, "src/app/deeds/page.tsx"), "utf8");
+  const journey = readFileSync(join(root, "src/app/journey/page.tsx"), "utf8");
+  const store = readFileSync(join(root, "src/lib/worship-store.ts"), "utf8");
+  assert.match(deeds, /setGoodDeed/);
+  assert.match(deeds, /useWorshipRecord/);
+  assert.match(journey, /summary\\.goodDeedsDone/);
+  assert.match(store, /sakina\\.worship\\.record\\.v3/);
 });
 
 test("deeds parser does not read the clock during prerender", () => {
