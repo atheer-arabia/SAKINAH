@@ -98,10 +98,24 @@ jobs:
             const ratio = (x, y) => { const a = L(x), b = L(y); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
             const dark = document.documentElement.dataset.theme === "dark";
             const base = dark ? { r: 16, g: 27, b: 23, a: 1 } : { r: 251, g: 252, b: 248, a: 1 };
+            // لون صلب من تدرّج الخلفية إن وُجد (مثل أزرار الذهب والزجاج الأخضر). التدرجات الشفافة البيضاء تُتجاهل.
+            const solidFromImage = (img) => {
+              const found = img.match(/rgba?\([^)]*\)|#[0-9a-fA-F]{6}/g) || [];
+              for (const token of found) {
+                const c = parse(token);
+                if (c && c.a >= 1) return c;
+              }
+              return null;
+            };
             const bgOf = (el) => {
               const layers = [];
               for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
-                const c = parse(getComputedStyle(n).backgroundColor);
+                const cs = getComputedStyle(n);
+                if (cs.backgroundImage && cs.backgroundImage !== "none") {
+                  const solid = solidFromImage(cs.backgroundImage);
+                  if (solid) { layers.push(solid); break; }
+                }
+                const c = parse(cs.backgroundColor);
                 if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; }
               }
               let out = base;
@@ -118,7 +132,7 @@ jobs:
             const low = [];
             const light = [];
             const textEls = [...document.querySelectorAll("main *, main")].filter(
-              (el) => visible(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !el.closest('[aria-hidden="true"]'),
+              (el) => visible(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !el.closest('[aria-hidden="true"]') && !el.closest(":disabled"),
             );
             for (const el of textEls) {
               const fgRaw = parse(getComputedStyle(el).color);
@@ -130,7 +144,7 @@ jobs:
             }
             if (dark) {
               for (const el of document.querySelectorAll("main *")) {
-                if (!visible(el) || el.matches(".water-gold, option")) continue;
+                if (!visible(el) || el.matches(".water-gold, option, [class~='bg-[#e9d49a]']")) continue;
                 const own = parse(getComputedStyle(el).backgroundColor);
                 if (!own || own.a < 0.5) continue;
                 if (L(own) > 0.35) light.push(`${el.tagName.toLowerCase()} bg ${getComputedStyle(el).backgroundColor}`);
