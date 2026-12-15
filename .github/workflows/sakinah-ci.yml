@@ -143,19 +143,20 @@ jobs:
               const bg = bgOf(el);
               const fg = over({ ...fgRaw, a: fgRaw.a * opacityOf(el) }, bg);
               const r = ratio(fg, bg);
-              if (r < 4.5) low.push(`${short(el)} ${r.toFixed(2)}`);
+              const hex = (x) => "#" + [x.r, x.g, x.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+              if (r < 4.5) low.push({ text: (el.textContent || "").trim().slice(0, 40), ratio: +r.toFixed(2), fg: hex(fg), bg: hex(bg), cls: String(el.className && el.className.baseVal === undefined ? el.className : "").slice(0, 120), tag: el.tagName.toLowerCase() });
             }
             if (dark) {
               for (const el of document.querySelectorAll("main *")) {
                 if (!visible(el) || el.matches(".water-gold, option, [class~='bg-[#e9d49a]']")) continue;
                 const own = parse(getComputedStyle(el).backgroundColor);
                 if (!own || own.a < 0.5) continue;
-                if (L(own) > 0.35) light.push(`${el.tagName.toLowerCase()} bg ${getComputedStyle(el).backgroundColor}`);
+                if (L(own) > 0.35) light.push({ tag: el.tagName.toLowerCase(), bg: getComputedStyle(el).backgroundColor, cls: String(el.className && el.className.baseVal === undefined ? el.className : "").slice(0, 120) });
               }
               for (const el of document.querySelectorAll("main input, main select, main textarea")) {
                 if (!visible(el)) continue;
                 const bg = bgOf(el);
-                if (L(bg) > 0.35) light.push(`${el.tagName.toLowerCase()} control bg ${getComputedStyle(el).backgroundColor}`);
+                if (L(bg) > 0.35) light.push({ tag: el.tagName.toLowerCase(), control: true, cls: String(el.className).slice(0, 120) });
               }
             }
             return { low, light };
@@ -180,13 +181,20 @@ jobs:
             scheme: getComputedStyle(document.documentElement).colorScheme,
           }));
 
+          const shotName = { "/": "home", "/prayer": "prayer", "/worship": "worship", "/journey": "journey", "/tasbeeh": "tasbeeh", "/backup": "backup" };
+          const fmt = (x) => (typeof x === "string" ? x : `${x.tag} "${x.text || ""}" ${x.ratio ?? ""} ${x.fg ?? ""}/${x.bg ? "/" + x.bg : x.control ? "control" : ""} .${(x.cls || "").split(" ").slice(0, 6).join(".")}`);
+          const { mkdirSync, writeFileSync } = await import("node:fs");
+          mkdirSync("/tmp/pw/shots", { recursive: true });
           function judgeScan(mode, where, result) {
-            const issues = [...result.low.map((x) => `low contrast ${x}`), ...result.light.map((x) => `light surface ${x}`)];
-            if (!issues.length) return;
-            const text = `${mode} ${where}: ${issues.slice(0, 8).join(" | ")}${issues.length > 8 ? ` (+${issues.length - 8} more)` : ""}`;
-            // الوضع الداكن مُلزِم لأنه ما نُفّذ هنا. الوضع الفاتح يُسجَّل فقط حتى تُعرف خط الأساس قبل هذا التغيير.
-            if (mode === "dark") failures.push(text);
-            else notes.push(text);
+            const label = `${mode} ${where}`;
+            writeFileSync(`/tmp/pw/shots/scan-${mode}-${where.replace(/[^a-z0-9]+/gi, "_")}.json`, JSON.stringify(result, null, 1));
+            const lows = result.low.map((x) => `low contrast ${fmt(x)}`);
+            const lights = result.light.map((x) => `light surface ${fmt(x)}`);
+            const all = [...lows, ...lights];
+            if (!all.length) return;
+            // الوضع الداكن مُلزِم. الوضع الفاتح يُسجَّل كاملاً حتى يُصلَح، ثم يصبح مُلزِماً.
+            if (mode === "dark") failures.push(`${label}: ${all.slice(0, 8).join(" | ")}${all.length > 8 ? ` (+${all.length - 8} more)` : ""}`);
+            else notes.push(`${label} (${all.length}):\n  ${all.join("\n  ")}`);
           }
 
           // 1) كل صفحة في الوضعين: السمة صحيحة، لا أخطاء، لا روابط أو نصوص لأقسام محذوفة، والأزرار الخضراء كما هي، وتباين النص.
@@ -218,6 +226,7 @@ jobs:
               if (scope.primaryBg.some((c) => c !== "rgb(23, 76, 56)")) failures.push(`${mode} ${route}: green button color changed: ${scope.primaryBg.join(", ")}`);
 
               judgeScan(mode, route, await page.evaluate(SCAN));
+              await page.screenshot({ path: `/tmp/pw/shots/${mode}-${shotName[route]}.png`, fullPage: true });
 
               if (route === "/" && mode === "light") {
                 const result = await page.evaluate(() => {
@@ -241,6 +250,7 @@ jobs:
                 await page.getByRole("button", { name: "الإعدادات" }).click();
                 await page.waitForSelector("#madhhab");
                 judgeScan(mode, "/ settings panel", await page.evaluate(SCAN));
+                await page.screenshot({ path: `/tmp/pw/shots/${mode}-home-settings.png`, fullPage: true });
               }
               await ctx.close();
             }
@@ -315,10 +325,12 @@ jobs:
           EOF
           node /tmp/pw/check.mjs
 
-      - name: Upload home page screenshot
+      - name: Upload visual review screenshots and contrast reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: home-390-screenshot
-          path: /tmp/pw/home-390.png
+          name: sakinah-visual-review
+          path: |
+            /tmp/pw/shots/
+            /tmp/pw/home-390.png
           if-no-files-found: warn
