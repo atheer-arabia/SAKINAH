@@ -206,8 +206,16 @@ jobs:
             shots.push({ name, path });
           }
 
+          // الخطوط مُضمَّنة في التطبيق: أي طلب إلى خوادم Google Fonts وقت الاستخدام يُعد فشلاً.
+          const externalFontRequests = [];
+          const guardFonts = (ctx) => ctx.route(/^https?:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => {
+            externalFontRequests.push(route.request().url());
+            return route.abort();
+          });
+
           async function openPage(mode) {
             const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+            await guardFonts(ctx);
             if (mode) {
               await ctx.addInitScript(
                 ({ key, value }) => {
@@ -376,7 +384,49 @@ jobs:
             await gone.close();
           }
 
+          // 5) مواقيت الصلاة: تُجلب بعد تحديد الموقع، وتبقى ظاهرة بعد إعادة التحميل دون شبكة (من التخزين المحلي).
+          {
+            const fixture = {
+              code: 200,
+              status: "OK",
+              data: {
+                timings: { Fajr: "05:12", Sunrise: "06:41", Dhuhr: "11:58", Asr: "14:52", Maghrib: "17:11", Isha: "18:35" },
+                date: { readable: "15 Dec 2026", hijri: { date: "24", month: { ar: "جمادى الآخرة" } } },
+                meta: { timezone: "Asia/Damascus", method: { name: "Umm Al-Qura" } },
+              },
+            };
+            const ctx = await browser.newContext({
+              viewport: { width: 390, height: 844 },
+              locale: "ar-SA",
+              geolocation: { latitude: 33.5138, longitude: 36.2765 },
+              permissions: ["geolocation"],
+            });
+            await guardFonts(ctx);
+            const requested = [];
+            await ctx.route(/^https:\/\/api\.aladhan\.com\//, (route) => {
+              requested.push(route.request().url());
+              return route.fulfill({ contentType: "application/json", body: JSON.stringify(fixture) });
+            });
+            const page = await ctx.newPage();
+            await page.goto(base + "/prayer", { waitUntil: "networkidle" });
+            await page.getByRole("button", { name: "تحديد موقعي وعرض المواقيت" }).click();
+            try {
+              await page.getByText("05:12").first().waitFor({ timeout: 15000 });
+            } catch {
+              failures.push("/prayer: fetched timings were not displayed");
+            }
+            if (!requested.some((u) => u.includes("latitude=33.5138") && u.includes("longitude=36.2765"))) {
+              failures.push("/prayer: timings request did not carry the device location");
+            }
+            await ctx.unroute(/^https:\/\/api\.aladhan\.com\//);
+            await ctx.route(/^https:\/\/api\.aladhan\.com\//, (route) => route.abort());
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await page.getByText("05:12").count()) < 1) failures.push("/prayer: saved timings not shown after reload without network");
+            await ctx.close();
+          }
+
           await browser.close();
+          if (externalFontRequests.length) failures.push(`external font requests: ${externalFontRequests.slice(0, 3).join(" | ")}`);
           // صور الصفحات تُطبع بترميز base64 داخل السجل، لأن رفع الـartifacts غير متاح من هذه البيئة.
           const { readFileSync } = await import("node:fs");
           for (const s of shots) {

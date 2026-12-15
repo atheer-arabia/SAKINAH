@@ -267,6 +267,7 @@ export default function TasbeehPage() {
       {isIstighfar && (
         <section className="water-card mt-5 rounded-3xl p-5 text-center">
           <h2 className="font-bold text-[#174c38]">العدّ الصوتي للاستغفار</h2>
+          <span className="mt-2 inline-block rounded-full bg-[#f5edda] px-3 py-1 text-[11px] font-semibold text-[#80632e]">تجريبي · لم يُختبر بعد على هاتف فعلي</span>
           <p className="mt-2 text-xs leading-6 text-[#5d6b61]">
             عند التفعيل، يطلب المتصفح إذن الميكروفون، ثم يعدّ عبارة «أستغفر الله» كلما نطقتها. لا تُسجَّل ولا تُحفظ أي تسجيلات صوتية، ولا يُحفظ النص المتعرَّف عليه، ويُحفظ العدد فقط.
           </p>

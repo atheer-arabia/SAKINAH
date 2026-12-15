@@ -90,8 +90,8 @@ html[data-theme="dark"] main input[type="checkbox"] {
   border-color: #b8ad8c;
 }
 html[data-theme="dark"] main input[type="checkbox"]:checked {
-  background: #2d7b59;
-  border-color: #2d7b59;
+  background: #3a8a64;
+  border-color: #3a8a64;
 }
 html[data-theme="dark"] main label[class*="bg-[#174c38]"] input[type="checkbox"]:checked {
   background: #e8d49b;
