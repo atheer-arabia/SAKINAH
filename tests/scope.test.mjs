@@ -1,4 +1,4 @@
-// يحمي قرارات SAKINAH V2 ويختبر ربط أبواب الخير بسجل المستخدم الموحد.
+// يحمي قرارات SAKINAH V2 ويختبر ربط الواجهات بالسجل اليومي الموحد.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -36,3 +36,12 @@ test("previous local deeds are migrated without deleting the legacy key", () => 
   assert.match(store, /sakina\.good-deeds\.daily\.v1/);
 });
 
+test("home is a data-backed daily dashboard and never invents prayer times", () => {
+  const home = readFileSync(join(root, "src/app/page.tsx"), "utf8");
+  assert.match(home, /useWorshipRecord/);
+  assert.match(home, /summarizeDay\(record, today\)/);
+  assert.match(home, /sakina\.prayer-times\.v1/);
+  assert.match(home, /value\.date !== today/);
+  assert.match(home, /مواقيت الصلاة غير متاحة/);
+  assert.match(home, /summary\.goodDeedsDone/);
+});
