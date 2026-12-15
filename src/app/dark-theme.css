@@ -187,3 +187,6 @@ html[data-theme="dark"] [class~="text-[#816327]"] { color: #d6e6dc; }
 html[data-theme="dark"] [class~="text-[#8a5d47]"] { color: #d6e6dc; }
 html[data-theme="dark"] [class~="text-[#9b4434]"] { color: #f2b8a6; }
 html[data-theme="dark"] [class~="text-amber-800"] { color: #fde68a; }
+html[data-theme="dark"] [class~="bg-white/10"] { background-color: rgba(255,255,255,.10); }
+html[data-theme="dark"] [class~="border-[#dfe7dc]"] { border-color: rgba(232,212,155,.18); }
+html[data-theme="dark"] [class~="text-[#667168]"] { color: #d6e6dc; }
