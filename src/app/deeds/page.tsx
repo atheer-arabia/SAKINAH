@@ -25,7 +25,7 @@ type Saved = { date: string; done: string[] };
 function parse(raw: string | null): Saved {
   try {
     const value = raw ? JSON.parse(raw) : null;
-    return typeof value?.date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value.date) && Array.isArray(value.done)
+    return typeof value?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.date) && Array.isArray(value.done)
       ? { date: value.date, done: value.done.filter((x: unknown) => typeof x === "string") }
       : { date: "", done: [] };
   } catch {
