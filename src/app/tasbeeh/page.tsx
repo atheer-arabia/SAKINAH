@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme";
 import { useEffect, useRef, useState } from "react";
 import { readStoredRaw, useClientValue, useStoredState, writeStoredRaw } from "../../lib/browser-state";
 import { updateWorshipRecord, useWorshipRecord } from "../../lib/worship-store";
@@ -194,7 +195,10 @@ export default function TasbeehPage() {
 
   return (
     <main dir="rtl" className="mx-auto min-h-screen w-full max-w-xl px-4 py-8 text-[#1d3027]">
-      <Link href="/worship" className="text-sm font-semibold text-[#68786d]">← العودة إلى الأذكار</Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/worship" className="text-sm font-semibold text-[#68786d]">← العودة إلى الأذكار</Link>
+        <ThemeToggle />
+      </div>
       <header className="mb-8 mt-8">
         <p className="text-sm font-medium text-[#8b9b70]">سَكِينَة · ذكرٌ يطمئن القلب</p>
         <h1 className="mt-2 text-3xl font-bold">المسبحة الإلكترونية</h1>

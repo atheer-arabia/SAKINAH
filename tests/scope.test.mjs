@@ -42,11 +42,3 @@ test("goal defaults for journey are not seeded with good deeds", () => {
   const source = readFileSync(join(root, "src/app/journey/page.tsx"), "utf8");
   assert.doesNotMatch(source, /goodDeed|good-deeds/);
 });
-
-test("dark theme is keyed on data-theme, not on Tailwind class substrings", () => {
-  const css = readFileSync(join(root, "src/app/globals.css"), "utf8");
-  assert.doesNotMatch(css, /bg-\[#101b17\]/, "globals.css still matches dark class substring");
-  assert.match(css, /:root \{\s*color-scheme: light;/, "root must stay light for the original palette");
-  const home = readFileSync(join(root, "src/app/page.tsx"), "utf8");
-  assert.match(home, /data-theme=\{dark \? "dark" : "light"\}/, "home main must expose data-theme");
-});

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme";
 import { useClientValue, useStoredRaw, useStoredState, writeStoredRaw } from "../../lib/browser-state";
 import { updateWorshipRecord } from "../../lib/worship-store";
 import { setAdhkar } from "../../lib/worship-record";
@@ -271,6 +272,7 @@ export default function WorshipPage() {
 
   return (
     <main dir="rtl" className="mx-auto w-full max-w-3xl px-4 py-8 text-[#1d3027]">
+      <div className="mb-3 flex justify-end"><ThemeToggle /></div>
       <header className="mb-7">
         <p className="mb-2 text-sm font-medium text-[#8b9b70]">سَكِينَة · رفيق المسلم اليومي</p>
         <h1 className="text-3xl font-bold tracking-tight">الأذكار اليومية</h1>

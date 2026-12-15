@@ -68,111 +68,233 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://localhost:3000/ > /dev/null && break; sleep 1; done
           cat > /tmp/pw/check.mjs <<'EOF'
           import { chromium } from "playwright";
+
           const base = "http://localhost:3000";
           const routes = ["/", "/prayer", "/worship", "/journey", "/tasbeeh", "/backup"];
+          const PREF_KEY = "sakina.preferences.v1";
           // أخطاء الـhydration وأخطاء React الدنيا تُعد فشلاً. أخطاء الشبكة والتحذيرات تُطبع فقط.
           const fatalPattern = /hydrat|Minified React error|did not match|Text content does not match/i;
           const browser = await chromium.launch({ channel: "chrome" });
           const failures = [];
           const notes = [];
-          for (const route of routes) {
-            const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
-            const problems = [];
-            page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
-            page.on("console", (m) => { if (m.type() === "error") problems.push(`console.error: ${m.text()}`); });
-            const response = await page.goto(base + route, { waitUntil: "networkidle" });
-            if (!response || response.status() >= 400) failures.push(`${route}: HTTP ${response?.status()}`);
-            const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-            if (overflow) notes.push(`${route}: horizontal page scroll at 390px`);
-            const scope = await page.evaluate(() => {
-              const text = document.body.innerText;
-              const removedLinks = [...document.querySelectorAll("a")].filter((a) => /\/(quran|deeds|knowledge)(\/|$)/.test(a.getAttribute("href") || "")).length;
-              const primaryBg = [...new Set([...document.querySelectorAll('main button[class*="bg-[#174c38]"]')].map((el) => getComputedStyle(el).backgroundColor))];
-              return { removedWording: /القرآن|أعمال الخير/.test(text), removedLinks, primaryBg };
+
+          // يفحص تباين النص ووجود أسطح فاتحة في الصفحة الحالية. يقدّر الخلفية من الألوان الصلبة للأسلاف،
+          // ويتجاهل تدرجات الزجاج الشفافة (فروقها صغيرة). التباين الأدنى المطلوب 4.5 للنص العادي.
+          const SCAN = () => {
+            const parse = (c) => {
+              const m = c && c.match(/rgba?\(([^)]+)\)/);
+              if (!m) return null;
+              const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+              return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+            };
+            const lin = (c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+            const L = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+            const over = (top, bottom) => ({
+              r: top.r * top.a + bottom.r * (1 - top.a),
+              g: top.g * top.a + bottom.g * (1 - top.a),
+              b: top.b * top.a + bottom.b * (1 - top.a),
+              a: 1,
             });
-            if (scope.removedWording) failures.push(`${route}: removed-section wording is visible`);
-            if (scope.removedLinks) failures.push(`${route}: links to removed sections`);
-            if (scope.primaryBg.some((c) => c !== "rgb(23, 76, 56)")) failures.push(`${route}: green button color changed: ${scope.primaryBg.join(", ")}`);
-            const fatal = problems.filter((p) => p.startsWith("pageerror") || fatalPattern.test(p));
-            const other = problems.filter((p) => !fatal.includes(p));
-            if (other.length) notes.push(`${route} (non-fatal): ${other.join(" | ")}`);
-            if (fatal.length) failures.push(`${route}: ${fatal.join(" | ")}`);
-            if (route === "/") {
-              const result = await page.evaluate(() => {
-                const links = [...document.querySelectorAll("a")].filter((a) => /\/(prayer|worship|tasbeeh|journey)$/.test(a.getAttribute("href") || ""));
-                const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
-                return {
-                  sectionLinks: links.length,
-                  direction: getComputedStyle(document.documentElement).direction,
-                  hasFlex: all.some((cs) => cs.display === "flex"),
-                  hasRoundedCard: all.some((cs) => parseFloat(cs.borderTopLeftRadius) >= 12),
-                };
-              });
-              await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
-              console.log(JSON.stringify(result));
-              if (!(result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
-                failures.push("/: home styling check failed");
+            const ratio = (x, y) => { const a = L(x), b = L(y); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+            const dark = document.documentElement.dataset.theme === "dark";
+            const base = dark ? { r: 16, g: 27, b: 23, a: 1 } : { r: 251, g: 252, b: 248, a: 1 };
+            const bgOf = (el) => {
+              const layers = [];
+              for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+                const c = parse(getComputedStyle(n).backgroundColor);
+                if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break; }
+              }
+              let out = base;
+              for (let i = layers.length - 1; i >= 0; i--) out = over(layers[i], out);
+              return out;
+            };
+            const opacityOf = (el) => {
+              let op = 1;
+              for (let n = el; n && n.nodeType === 1; n = n.parentElement) op *= parseFloat(getComputedStyle(n).opacity) || 1;
+              return op;
+            };
+            const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+            const short = (el) => `${el.tagName.toLowerCase()} "${(el.textContent || "").trim().slice(0, 28)}"`;
+            const low = [];
+            const light = [];
+            const textEls = [...document.querySelectorAll("main *, main")].filter(
+              (el) => visible(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !el.closest('[aria-hidden="true"]'),
+            );
+            for (const el of textEls) {
+              const fgRaw = parse(getComputedStyle(el).color);
+              if (!fgRaw) continue;
+              const bg = bgOf(el);
+              const fg = over({ ...fgRaw, a: fgRaw.a * opacityOf(el) }, bg);
+              const r = ratio(fg, bg);
+              if (r < 4.5) low.push(`${short(el)} ${r.toFixed(2)}`);
+            }
+            if (dark) {
+              for (const el of document.querySelectorAll("main *")) {
+                if (!visible(el) || el.matches(".water-gold, option")) continue;
+                const own = parse(getComputedStyle(el).backgroundColor);
+                if (!own || own.a < 0.5) continue;
+                if (L(own) > 0.35) light.push(`${el.tagName.toLowerCase()} bg ${getComputedStyle(el).backgroundColor}`);
+              }
+              for (const el of document.querySelectorAll("main input, main select, main textarea")) {
+                if (!visible(el)) continue;
+                const bg = bgOf(el);
+                if (L(bg) > 0.35) light.push(`${el.tagName.toLowerCase()} control bg ${getComputedStyle(el).backgroundColor}`);
               }
             }
-            await page.close();
+            return { low, light };
+          };
+
+          async function openPage(mode) {
+            const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
+            if (mode) {
+              await ctx.addInitScript(
+                ({ key, value }) => {
+                  try { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); } catch {}
+                },
+                { key: PREF_KEY, value: JSON.stringify({ dark: mode === "dark", madhhab: "shafii" }) },
+              );
+            }
+            const page = await ctx.newPage();
+            return { ctx, page };
           }
-          // المسارات المحذوفة يجب أن تعيد 404.
-          const gone = await browser.newPage();
-          for (const removed of ["/quran", "/deeds", "/knowledge"]) {
-            const res = await gone.goto(base + removed, { waitUntil: "networkidle" });
-            if (!res || res.status() !== 404) failures.push(`${removed}: expected 404, got ${res?.status()}`);
+
+          const themeOf = (page) => page.evaluate(() => ({
+            attr: document.documentElement.dataset.theme,
+            scheme: getComputedStyle(document.documentElement).colorScheme,
+          }));
+
+          function judgeScan(mode, where, result) {
+            const issues = [...result.low.map((x) => `low contrast ${x}`), ...result.light.map((x) => `light surface ${x}`)];
+            if (!issues.length) return;
+            const text = `${mode} ${where}: ${issues.slice(0, 8).join(" | ")}${issues.length > 8 ? ` (+${issues.length - 8} more)` : ""}`;
+            // الوضع الداكن مُلزِم لأنه ما نُفّذ هنا. الوضع الفاتح يُسجَّل فقط حتى تُعرف خط الأساس قبل هذا التغيير.
+            if (mode === "dark") failures.push(text);
+            else notes.push(text);
           }
-          await gone.close();
 
-          // الحفظ بعد إعادة التحميل: الصلاة، وانعكاسها تلقائياً في الرحلة، ثم هدف شخصي، ثم ذكر مكتمل.
-          const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
-          const page = await ctx.newPage();
-          await page.goto(base + "/prayer", { waitUntil: "networkidle" });
-          const fajr = page.getByRole("checkbox", { name: "الفجر" });
-          await fajr.waitFor();
-          await fajr.check();
-          await page.reload({ waitUntil: "networkidle" });
-          if (!(await page.getByRole("checkbox", { name: "الفجر" }).isChecked())) failures.push("/prayer: fajr not persisted after reload");
-          await page.goto(base + "/journey", { waitUntil: "networkidle" });
-          if ((await page.getByText("1 من 5").count()) < 1) failures.push("/journey: prayer logged on /prayer not reflected automatically");
+          // 1) كل صفحة في الوضعين: السمة صحيحة، لا أخطاء، لا روابط أو نصوص لأقسام محذوفة، والأزرار الخضراء كما هي، وتباين النص.
+          for (const mode of ["light", "dark"]) {
+            for (const route of routes) {
+              const { ctx, page } = await openPage(mode);
+              const problems = [];
+              page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+              page.on("console", (m) => { if (m.type() === "error") problems.push(`console.error: ${m.text()}`); });
+              const response = await page.goto(base + route, { waitUntil: "networkidle" });
+              if (!response || response.status() >= 400) failures.push(`${mode} ${route}: HTTP ${response?.status()}`);
+              const t = await themeOf(page);
+              if (t.attr !== mode || t.scheme !== mode) failures.push(`${mode} ${route}: theme is ${JSON.stringify(t)}`);
+              const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+              if (overflow) notes.push(`${mode} ${route}: horizontal page scroll at 390px`);
+              const fatal = problems.filter((p) => p.startsWith("pageerror") || fatalPattern.test(p));
+              const other = problems.filter((p) => !fatal.includes(p));
+              if (other.length) notes.push(`${mode} ${route} (non-fatal): ${other.join(" | ")}`);
+              if (fatal.length) failures.push(`${mode} ${route}: ${fatal.join(" | ")}`);
 
-          // لا توجد أهداف افتراضية؛ ننشئ هدفاً شخصياً ثم نختبر حفظ حالته.
-          await page.getByLabel("هدف جديد").fill("هدف اختبار");
-          await page.getByRole("button", { name: "إضافة" }).click();
-          const goal = page.getByRole("checkbox", { name: "تمّ: هدف اختبار" });
-          await goal.waitFor();
-          await goal.click();
-          await page.reload({ waitUntil: "networkidle" });
-          if (!(await page.getByRole("checkbox", { name: "تمّ: هدف اختبار" }).isChecked())) failures.push("/journey: personal goal not persisted after reload");
+              const scope = await page.evaluate(() => {
+                const text = document.body.innerText;
+                const removedLinks = [...document.querySelectorAll("a")].filter((a) => /\/(quran|deeds|knowledge)(\/|$)/.test(a.getAttribute("href") || "")).length;
+                const primaryBg = [...new Set([...document.querySelectorAll('main button[class*="bg-[#174c38]"]')].map((el) => getComputedStyle(el).backgroundColor))];
+                return { removedWording: /القرآن|أعمال الخير/.test(text), removedLinks, primaryBg };
+              });
+              if (scope.removedWording) failures.push(`${mode} ${route}: removed-section wording is visible`);
+              if (scope.removedLinks) failures.push(`${mode} ${route}: links to removed sections`);
+              if (scope.primaryBg.some((c) => c !== "rgb(23, 76, 56)")) failures.push(`${mode} ${route}: green button color changed: ${scope.primaryBg.join(", ")}`);
 
-          await page.goto(base + "/worship", { waitUntil: "networkidle" });
-          const tasbih = page.getByRole("button", { name: /تسبيح · 0 \/ 1/ }).first();
-          await tasbih.waitFor();
-          await tasbih.click();
-          await page.reload({ waitUntil: "networkidle" });
-          if ((await page.getByText("اكتمل").count()) < 1) failures.push("/worship: completed dhikr not persisted after reload");
-          await ctx.close();
+              judgeScan(mode, route, await page.evaluate(SCAN));
 
-          // الوضع الداكن: يُطبَّق على الصفحة الرئيسية فقط، ويبقى بعد إعادة التحميل، والوضع الفاتح يبقى كما هو.
-          const dctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar-SA" });
-          const dpage = await dctx.newPage();
-          const themeOf = () => dpage.evaluate(() => {
-            const m = document.querySelector("main");
-            return { theme: m.dataset.theme, scheme: getComputedStyle(m).colorScheme, bg: getComputedStyle(m).backgroundColor };
-          });
-          await dpage.goto(base + "/", { waitUntil: "networkidle" });
-          const light = await themeOf();
-          if (light.theme !== "light" || light.scheme !== "light") failures.push(`/ light theme: ${JSON.stringify(light)}`);
-          await dpage.getByRole("button", { name: "تغيير المظهر" }).click();
-          await dpage.reload({ waitUntil: "networkidle" });
-          const dark = await themeOf();
-          if (dark.theme !== "dark" || dark.scheme !== "dark" || dark.bg !== "rgb(16, 27, 23)") failures.push(`/ dark theme not applied: ${JSON.stringify(dark)}`);
-          await dctx.close();
+              if (route === "/" && mode === "light") {
+                const result = await page.evaluate(() => {
+                  const links = [...document.querySelectorAll("a")].filter((a) => /\/(prayer|worship|tasbeeh|journey)$/.test(a.getAttribute("href") || ""));
+                  const all = [...document.querySelectorAll("*")].map((el) => getComputedStyle(el));
+                  return {
+                    sectionLinks: links.length,
+                    direction: getComputedStyle(document.documentElement).direction,
+                    hasFlex: all.some((cs) => cs.display === "flex"),
+                    hasRoundedCard: all.some((cs) => parseFloat(cs.borderTopLeftRadius) >= 12),
+                  };
+                });
+                await page.screenshot({ path: "/tmp/pw/home-390.png", fullPage: true });
+                console.log(JSON.stringify(result));
+                if (!(result.sectionLinks >= 4 && result.direction === "rtl" && result.hasFlex && result.hasRoundedCard)) {
+                  failures.push("/: home styling check failed");
+                }
+              }
+              if (route === "/") {
+                // لوحة الإعدادات المفتوحة (عناصر الإدخال والاختيار) في هذا الوضع.
+                await page.getByRole("button", { name: "الإعدادات" }).click();
+                await page.waitForSelector("#madhhab");
+                judgeScan(mode, "/ settings panel", await page.evaluate(SCAN));
+              }
+              await ctx.close();
+            }
+          }
+
+          // 2) استمرار الوضع الداكن عند التنقل وإعادة التحميل، وعمل زر التبديل في الاتجاهين.
+          {
+            const { ctx, page } = await openPage("dark");
+            await page.goto(base + "/", { waitUntil: "networkidle" });
+            await page.getByRole("link", { name: /الصلاة والقبلة/ }).first().click();
+            await page.waitForURL("**/prayer");
+            if ((await themeOf(page)).attr !== "dark") failures.push("nav home→prayer: dark theme lost");
+            await page.getByRole("link", { name: /العودة إلى العبادات/ }).click();
+            await page.waitForURL("**/worship");
+            if ((await themeOf(page)).attr !== "dark") failures.push("nav prayer→worship: dark theme lost");
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await themeOf(page)).attr !== "dark") failures.push("/worship: dark theme lost after reload");
+            await page.goto(base + "/journey", { waitUntil: "networkidle" });
+            if ((await themeOf(page)).attr !== "dark") failures.push("/journey: dark theme not restored on load");
+            await page.getByRole("button", { name: "تغيير المظهر" }).click();
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await themeOf(page)).attr !== "light") failures.push("/journey: switch to light did not persist after reload");
+            await page.getByRole("button", { name: "تغيير المظهر" }).click();
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await themeOf(page)).attr !== "dark") failures.push("/journey: switch back to dark did not persist after reload");
+            await ctx.close();
+          }
+
+          // 3) حفظ الصلاة والأذكار والهدف الشخصي بعد إعادة التحميل، وانعكاس الصلاة في الرحلة تلقائياً.
+          {
+            const { ctx, page } = await openPage(null);
+            await page.goto(base + "/prayer", { waitUntil: "networkidle" });
+            const fajr = page.getByRole("checkbox", { name: "الفجر" });
+            await fajr.waitFor();
+            await fajr.check();
+            await page.reload({ waitUntil: "networkidle" });
+            if (!(await page.getByRole("checkbox", { name: "الفجر" }).isChecked())) failures.push("/prayer: fajr not persisted after reload");
+            await page.goto(base + "/journey", { waitUntil: "networkidle" });
+            if ((await page.getByText("1 من 5").count()) < 1) failures.push("/journey: prayer logged on /prayer not reflected automatically");
+
+            await page.getByLabel("هدف جديد").fill("هدف اختبار");
+            await page.getByRole("button", { name: "إضافة" }).click();
+            const goal = page.getByRole("checkbox", { name: "تمّ: هدف اختبار" });
+            await goal.waitFor();
+            await goal.click();
+            await page.reload({ waitUntil: "networkidle" });
+            if (!(await page.getByRole("checkbox", { name: "تمّ: هدف اختبار" }).isChecked())) failures.push("/journey: personal goal not persisted after reload");
+
+            await page.goto(base + "/worship", { waitUntil: "networkidle" });
+            const tasbih = page.getByRole("button", { name: /تسبيح · 0 \/ 1/ }).first();
+            await tasbih.waitFor();
+            await tasbih.click();
+            await page.reload({ waitUntil: "networkidle" });
+            if ((await page.getByText("اكتمل").count()) < 1) failures.push("/worship: completed dhikr not persisted after reload");
+            await ctx.close();
+          }
+
+          // 4) المسارات المحذوفة تعيد 404.
+          {
+            const gone = await browser.newPage();
+            for (const removed of ["/quran", "/deeds", "/knowledge"]) {
+              const res = await gone.goto(base + removed, { waitUntil: "networkidle" });
+              if (!res || res.status() !== 404) failures.push(`${removed}: expected 404, got ${res?.status()}`);
+            }
+            await gone.close();
+          }
 
           await browser.close();
           if (notes.length) console.log(notes.join("\n"));
           if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
-          console.log(`Checked ${routes.length} routes: no page errors or hydration mismatches. Home styling check passed.`);
+          console.log(`Checked ${routes.length} routes in light and dark: no page errors, theme persisted, no unreadable text or light surfaces in dark mode.`);
           EOF
           node /tmp/pw/check.mjs
 

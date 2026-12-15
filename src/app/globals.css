@@ -2,7 +2,6 @@
 
 /* SAKINAH original palette — liquid-glass surfaces */
 :root {
-  color-scheme: light;
   --sakinah-bg: #f7f8f3;
   --sakinah-surface: rgba(255, 255, 255, 0.66);
   --sakinah-surface-strong: rgba(255, 255, 255, 0.82);
@@ -204,11 +203,6 @@ main button:not([class*="bg-"]):not(.water-primary):not(.water-gold):hover {
   box-shadow: 0 8px 20px rgba(23,92,64,.13), inset 0 1px 0 rgba(255,255,255,.62);
 }
 
-main[data-theme="dark"] button {
-  border-color: rgba(232,212,155,.22);
-  background-image: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.035));
-  box-shadow: 0 5px 16px rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.16);
-}
 
 
 /* Unified water treatment for cards and pill-shaped navigation/actions
@@ -245,16 +239,4 @@ main :where(input, select, textarea) {
 main :where(input, select, textarea):focus {
   border-color: rgba(168,135,69,.62);
   box-shadow: 0 0 0 3px rgba(232,212,155,.22);
-}
-
-/* Dark in-app theme (home page only). The root stays light so every other route
-   keeps its original palette; native controls follow the in-app theme here. */
-main[data-theme="dark"] {
-  color-scheme: dark;
-}
-
-main[data-theme="dark"] :where(section, article, [class*="rounded-"][class*="border"]) {
-  border-color: rgba(232,212,155,.16);
-  box-shadow: 0 9px 26px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.08);
-  background-image: linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.018));
 }

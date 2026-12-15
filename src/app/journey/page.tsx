@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme";
 import { useState } from "react";
 import { useClientValue } from "../../lib/browser-state";
 import { updateWorshipRecord, useWorshipRecord } from "../../lib/worship-store";
@@ -112,7 +113,10 @@ export default function JourneyPage() {
 
   return (
     <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 py-8 text-[#1d3027]">
-      <Link href="/" className="text-sm font-semibold text-[#68786d]">← العودة إلى الرئيسية</Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/" className="text-sm font-semibold text-[#68786d]">← العودة إلى الرئيسية</Link>
+        <ThemeToggle />
+      </div>
       <header className="mb-7 mt-8">
         <p className="mb-2 text-sm font-medium text-[#8b9b70]">سَكِينَة · الاستمرار أهم من الكثرة</p>
         <h1 className="text-3xl font-bold">رحلتي مع العبادات</h1>

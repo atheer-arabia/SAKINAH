@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useClientValue, useStoredState } from "../lib/browser-state";
+import { PREFERENCES_KEY, parsePreferences, serializePreferences } from "@/lib/preferences";
+import { ThemeToggle } from "@/components/theme";
 
 type IconName = "prayer" | "moon" | "heart" | "sparkle" | "sun" | "settings" | "hands" | "beads";
 function Icon({ name, className = "h-6 w-6" }: { name: IconName; className?: string }) {
@@ -24,34 +26,22 @@ const sections = [
   { href: "/tasbeeh", title: "المسبحة الإلكترونية", description: "تسبيح واستغفار وعدّاد يحفظ تقدمك", icon: "beads" as const },
   { href: "/journey", title: "رحلتي مع العبادات", description: "أهدافك وسجل التزامك اليومي والأسبوعي", icon: "heart" as const },
 ];
-type Preferences = { dark: boolean; madhhab: string };
-const PREFERENCES_KEY = "sakina.preferences.v1";
-const DEFAULT_PREFERENCES: Preferences = { dark: false, madhhab: "shafii" };
-function parsePreferences(raw: string | null): Preferences {
-  if (!raw) return DEFAULT_PREFERENCES;
-  try {
-    const saved = JSON.parse(raw);
-    return { dark: typeof saved?.dark === "boolean" ? saved.dark : false, madhhab: typeof saved?.madhhab === "string" ? saved.madhhab : "shafii" };
-  } catch { return DEFAULT_PREFERENCES; }
-}
-function serializePreferences(value: Preferences) { return JSON.stringify(value); }
 function formatToday() { return new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()); }
 
 export default function Home() {
   const [preferences, setPreferences] = useStoredState(PREFERENCES_KEY, parsePreferences, serializePreferences);
   const date = useClientValue(formatToday, "");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const dark = preferences.dark;
-  return <main dir="rtl" data-theme={dark ? "dark" : "light"} className={`min-h-screen transition-colors duration-300 ${dark ? "bg-[#101b17] text-[#f5f0e5]" : "bg-transparent text-[#20352b]"}`}>
+  return <main dir="rtl" className="min-h-screen transition-colors duration-300 bg-transparent text-[#20352b]">
     <div className="mx-auto min-h-screen max-w-4xl px-4 pb-10 sm:px-7">
       <header className="flex items-center justify-between py-5">
         <Link href="/" className="flex items-center gap-3" aria-label="سكينة - الرئيسية">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#174c38] text-3xl text-[#e9d49a] shadow-sm">س</div>
-          <div><h1 className="text-xl font-bold">سَكِينَة</h1><p className={`text-xs ${dark ? "text-[#aab9ae]" : "text-[#77877c]"}`}>رفيقك اليومي للعبادة</p></div>
+          <div><h1 className="text-xl font-bold">سَكِينَة</h1><p className={`text-xs text-[#77877c]`}>رفيقك اليومي للعبادة</p></div>
         </Link>
         <div className="flex items-center gap-2">
           <button onClick={() => setSettingsOpen(!settingsOpen)} aria-label="الإعدادات" className="water-button flex h-11 w-11 items-center justify-center rounded-full"><Icon name="settings" /></button>
-          <button onClick={() => setPreferences((current) => ({ ...current, dark: !current.dark }))} aria-label="تغيير المظهر" className="water-button flex h-11 w-11 items-center justify-center rounded-full">{dark ? <Icon name="sun" /> : <Icon name="moon" />}</button>
+          <ThemeToggle />
         </div>
       </header>
       {settingsOpen && <section className="water-card mb-6 rounded-3xl p-5">
@@ -62,7 +52,7 @@ export default function Home() {
         </select>
         <Link href="/backup" className="mt-4 block rounded-xl border border-[#dfe6dc] bg-[#f5f7f1] px-4 py-3 text-sm font-semibold text-[#174c38]">النسخ الاحتياطي والاستعادة ←</Link>
       </section>}
-      <section className="pt-5"><p className={`text-sm ${dark ? "text-[#b6c5b9]" : "text-[#718177]"}`}>{date || " "}</p><h2 className="mt-2 text-3xl font-bold leading-relaxed">السلام عليكم</h2><p className={`mt-1 text-sm ${dark ? "text-[#aab9ae]" : "text-[#78877d]"}`}>اجعل عبادتك رفيقة يومك، وخطواتك الصغيرة طريقاً للاستمرار.</p></section>
+      <section className="pt-5"><p className={`text-sm text-[#718177]`}>{date || " "}</p><h2 className="mt-2 text-3xl font-bold leading-relaxed">السلام عليكم</h2><p className={`mt-1 text-sm text-[#78877d]`}>اجعل عبادتك رفيقة يومك، وخطواتك الصغيرة طريقاً للاستمرار.</p></section>
       <section className="water-glow relative mt-7 overflow-hidden rounded-[2rem] p-7 text-white sm:p-8">
         <div className="pointer-events-none absolute -left-8 -top-12 h-48 w-48 rounded-full border border-[#ffffff18]" />
         <div className="relative"><div className="flex items-center gap-2 text-sm text-[#e7d9ad]"><Icon name="moon" className="h-4 w-4" /><span>عبادتك وطمأنينتك</span></div>
@@ -70,11 +60,11 @@ export default function Home() {
           <Link href="/journey" className="water-gold mt-5 inline-flex rounded-full px-5 py-3 text-sm font-bold">متابعة عباداتي اليوم</Link>
         </div>
       </section>
-      <section className="mt-8"><div className="mb-4"><h3 className="text-lg font-bold">أبواب العبادة</h3><p className={`mt-1 text-xs ${dark ? "text-[#aab9ae]" : "text-[#87938a]"}`}>أدواتك اليومية في مكان واحد</p></div>
+      <section className="mt-8"><div className="mb-4"><h3 className="text-lg font-bold">أبواب العبادة</h3><p className={`mt-1 text-xs text-[#87938a]`}>أدواتك اليومية في مكان واحد</p></div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {sections.map((section) => <Link key={section.href} href={section.href} className="water-card rounded-3xl p-5 text-right transition hover:-translate-y-1 hover:shadow-lg">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e7efe7] text-[#174c38]"><Icon name={section.icon} /></div>
-            <h4 className="mt-4 text-base font-bold">{section.title}</h4><p className={`mt-2 text-sm leading-7 ${dark ? "text-[#aab9ae]" : "text-[#849087]"}`}>{section.description}</p><p className="mt-3 text-xs font-semibold text-[#a88745]">فتح القسم ←</p>
+            <h4 className="mt-4 text-base font-bold">{section.title}</h4><p className={`mt-2 text-sm leading-7 text-[#849087]`}>{section.description}</p><p className="mt-3 text-xs font-semibold text-[#a88745]">فتح القسم ←</p>
           </Link>)}
         </div>
       </section>

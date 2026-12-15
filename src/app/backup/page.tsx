@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme";
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 
@@ -144,7 +145,10 @@ export default function BackupPage() {
   return (
     <main dir="rtl" className="min-h-screen bg-[#f7f8f3] px-4 py-7 text-[#24372d]">
       <div className="mx-auto max-w-2xl">
-        <Link href="/" className="text-sm font-semibold text-[#718176]">← العودة إلى الرئيسية</Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" className="text-sm font-semibold text-[#718176]">← العودة إلى الرئيسية</Link>
+          <ThemeToggle />
+        </div>
         <header className="mb-7 mt-8">
           <p className="mb-2 text-sm font-medium text-[#8b9b70]">سَكِينَة · حماية بياناتك</p>
           <h1 className="text-3xl font-bold">النسخ الاحتياطي والاستعادة</h1>
