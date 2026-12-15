@@ -130,6 +130,7 @@ html[data-theme="dark"] [class~="bg-amber-50"] { background-color: rgba(232,212,
 html[data-theme="dark"] [class~="bg-white"] { background-color: #1a2a23; }
 html[data-theme="dark"] [class~="bg-white/70"] { background-color: rgba(255,255,255,.07); }
 html[data-theme="dark"] [class~="border-[#174c38]"] { border-color: #2b6a50; }
+html[data-theme="dark"] [class~="border-[#8a9a8e]"] { border-color: rgba(232,212,155,.18); }
 html[data-theme="dark"] [class~="border-[#b9cdb7]"] { border-color: rgba(232,212,155,.18); }
 html[data-theme="dark"] [class~="border-[#cbd7c9]"] { border-color: rgba(232,212,155,.18); }
 html[data-theme="dark"] [class~="border-[#cbdcc9]"] { border-color: rgba(232,212,155,.18); }
@@ -176,6 +177,7 @@ html[data-theme="dark"] [class~="text-[#616861]"] { color: #d6e6dc; }
 html[data-theme="dark"] [class~="text-[#616962]"] { color: #d6e6dc; }
 html[data-theme="dark"] [class~="text-[#616a63]"] { color: #d6e6dc; }
 html[data-theme="dark"] [class~="text-[#636963]"] { color: #d6e6dc; }
+html[data-theme="dark"] [class~="text-[#68786d]"] { color: #d6e6dc; }
 html[data-theme="dark"] [class~="text-[#78644b]"] { color: #d6e6dc; }
 html[data-theme="dark"] [class~="text-[#7c6433]"] { color: #d6e6dc; }
 html[data-theme="dark"] [class~="text-[#80622a]"] { color: #d6e6dc; }

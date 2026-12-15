@@ -1,5 +1,5 @@
-// يتحقق من أن نطاق سكينة مقتصر على الأذكار والأدعية وتنظيم الصلاة:
-// لا مسارات ولا روابط ولا نصوص للقرآن أو أعمال الخير في واجهة التطبيق.
+// يتحقق من نطاق سكينة الحالي: لا مسارات ولا روابط للقرآن أو المعرفة الشرعية العامة،
+// وقسم أعمال الخير مُعاد ضمن «المزيد» بالمفتاح المحفوظ نفسه.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -17,28 +17,37 @@ function walk(dir) {
 const appFiles = walk(join(root, "src/app")).filter((f) => /\.(tsx|ts|css)$/.test(f));
 
 test("removed route folders do not exist", () => {
-  assert.equal(existsSync(join(root, "src/app/quran")), false, "src/app/quran must be removed");
-  assert.equal(existsSync(join(root, "src/app/deeds")), false, "src/app/deeds must be removed");
-  assert.equal(existsSync(join(root, "src/app/knowledge")), false, "src/app/knowledge must be removed");
+  assert.equal(existsSync(join(root, "src/app/quran")), false, "src/app/quran must stay removed");
+  assert.equal(existsSync(join(root, "src/app/knowledge")), false, "src/app/knowledge must stay removed");
+});
+
+test("deeds section is restored and reachable from the More hub", () => {
+  assert.equal(existsSync(join(root, "src/app/deeds/page.tsx")), true, "src/app/deeds/page.tsx");
+  const more = readFileSync(join(root, "src/app/more/page.tsx"), "utf8");
+  assert.match(more, /href: "\/deeds"/, "More hub links to /deeds");
 });
 
 test("no link in the app points to a removed section", () => {
   for (const file of appFiles) {
     const source = readFileSync(file, "utf8");
-    const hits = source.match(/["'`]\/(quran|deeds|knowledge)(["'`/?#])/g) || [];
+    const hits = source.match(/["'`]\/(quran|knowledge)(["'`/?#])/g) || [];
     assert.deepEqual(hits, [], `${relative(root, file)} links to a removed section`);
   }
 });
 
-test("no Quran or good-deeds wording in app UI", () => {
+test("no Quran wording in app UI", () => {
   for (const file of appFiles) {
     const source = readFileSync(file, "utf8");
     assert.doesNotMatch(source, /القرآن/, `${relative(root, file)} mentions القرآن`);
-    assert.doesNotMatch(source, /أعمال الخير/, `${relative(root, file)} mentions أعمال الخير`);
   }
 });
 
-test("goal defaults for journey are not seeded with good deeds", () => {
+test("deeds keeps the saved storage key and format", () => {
+  const source = readFileSync(join(root, "src/app/deeds/page.tsx"), "utf8");
+  assert.match(source, /const KEY = "sakina\.good-deeds\.daily\.v1";/);
+});
+
+test("journey does not seed goals from good deeds", () => {
   const source = readFileSync(join(root, "src/app/journey/page.tsx"), "utf8");
-  assert.doesNotMatch(source, /goodDeed|good-deeds/);
+  assert.doesNotMatch(source, /goodDeed/);
 });

@@ -4,6 +4,7 @@ import "./globals.css";
 import "./dark-theme.css";
 import { THEME_BOOT_SCRIPT } from "@/lib/preferences";
 import { ThemeSync } from "@/components/theme";
+import { BottomNav } from "@/components/bottom-nav";
 
 // Arabic text is loaded with the app instead of relying on fonts installed on the device.
 const notoSansArabic = Noto_Sans_Arabic({
@@ -36,9 +37,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body className="min-h-screen antialiased">
+      <body className="min-h-screen pb-24 antialiased">
         <ThemeSync />
         {children}
+        <BottomNav />
       </body>
     </html>
   );

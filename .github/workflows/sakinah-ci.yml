@@ -101,7 +101,7 @@ jobs:
           import { chromium } from "playwright";
 
           const base = "http://localhost:3000";
-          const routes = ["/", "/prayer", "/worship", "/journey", "/tasbeeh", "/backup"];
+          const routes = ["/", "/prayer", "/worship", "/journey", "/tasbeeh", "/backup", "/deeds", "/more"];
           const PREF_KEY = "sakina.preferences.v1";
           // أخطاء الـhydration وأخطاء React الدنيا تُعد فشلاً. أخطاء الشبكة والتحذيرات تُطبع فقط.
           const fatalPattern = /hydrat|Minified React error|did not match|Text content does not match/i;
@@ -233,7 +233,7 @@ jobs:
             scheme: getComputedStyle(document.documentElement).colorScheme,
           }));
 
-          const shotName = { "/": "home", "/prayer": "prayer", "/worship": "worship", "/journey": "journey", "/tasbeeh": "tasbeeh", "/backup": "backup" };
+          const shotName = { "/": "home", "/prayer": "prayer", "/worship": "worship", "/journey": "journey", "/tasbeeh": "tasbeeh", "/backup": "backup", "/deeds": "deeds", "/more": "more" };
           const fmt = (x) => (typeof x === "string" ? x : `${x.tag} "${x.text || ""}" ${x.ratio ?? ""} ${x.fg ?? ""}/${x.bg ? "/" + x.bg : x.control ? "control" : ""} .${(x.cls || "").split(" ").slice(0, 6).join(".")}`);
           const { mkdirSync, writeFileSync } = await import("node:fs");
           mkdirSync("/tmp/pw/shots", { recursive: true });
@@ -269,9 +269,9 @@ jobs:
 
               const scope = await page.evaluate(() => {
                 const text = document.body.innerText;
-                const removedLinks = [...document.querySelectorAll("a")].filter((a) => /\/(quran|deeds|knowledge)(\/|$)/.test(a.getAttribute("href") || "")).length;
+                const removedLinks = [...document.querySelectorAll("a")].filter((a) => /\/(quran|knowledge)(\/|$)/.test(a.getAttribute("href") || "")).length;
                 const primaryBg = [...new Set([...document.querySelectorAll('main button[class*="bg-[#174c38]"]')].map((el) => getComputedStyle(el).backgroundColor))];
-                return { removedWording: /القرآن|أعمال الخير/.test(text), removedLinks, primaryBg };
+                return { removedWording: /القرآن/.test(text), removedLinks, primaryBg };
               });
               if (scope.removedWording) failures.push(`${mode} ${route}: removed-section wording is visible`);
               if (scope.removedLinks) failures.push(`${mode} ${route}: links to removed sections`);
@@ -377,7 +377,7 @@ jobs:
           // 4) المسارات المحذوفة تعيد 404.
           {
             const gone = await browser.newPage();
-            for (const removed of ["/quran", "/deeds", "/knowledge"]) {
+            for (const removed of ["/quran", "/knowledge"]) {
               const res = await gone.goto(base + removed, { waitUntil: "networkidle" });
               if (!res || res.status() !== 404) failures.push(`${removed}: expected 404, got ${res?.status()}`);
             }
